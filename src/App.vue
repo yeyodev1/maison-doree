@@ -11,6 +11,10 @@ import WhereSection from './components/WhereSection.vue'
 import ContactSection from './components/ContactSection.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import FilmModal from './components/FilmModal.vue'
+import ProveedoresPage from './components/ProveedoresPage.vue'
+
+// /proveedores: lista de precios para distribuidores, solo por link (no está en el menú)
+const proveedores = location.pathname.replace(/\/+$/, '') === '/proveedores'
 
 // Propuesta de color del footer: ?footer=blanco | ?footer=gris (por defecto)
 const footer = new URLSearchParams(location.search).get('footer') === 'blanco' ? 'blanco' : 'gris'
@@ -23,6 +27,10 @@ function play(src: string, title: string) {
 
 <template>
   <AgeGate />
+
+  <ProveedoresPage v-if="proveedores" />
+
+  <template v-else>
   <SiteHeader />
 
   <main>
@@ -37,6 +45,7 @@ function play(src: string, title: string) {
   </main>
 
   <SiteFooter :variant="footer" />
+  </template>
 
   <a class="wa" :href="WHATSAPP" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
     <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
