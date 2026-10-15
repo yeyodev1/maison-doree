@@ -2,12 +2,12 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { FLAVORS, WHATSAPP } from '../data'
 
-// Vista privada para distribuidores: solo se llega por el link /proveedores (no está en el menú)
+// Vista privada para distribuidores: solo se llega por el link /distribuidores (no está en el menú)
 // Precios de Douglas (10/10/2026): iguales para cualquier sabor
 const SIZES = [
   { id: '750', ml: '750 ml', label: 'Botella', mayorista: 14, pvp: 20, iva: true, h: 300 },
-  { id: '375', ml: '375 ml', label: 'Media', mayorista: 7, pvp: 10, iva: true, h: 230 },
-  { id: '160', ml: '160 ml', label: 'Mini', mayorista: 3.5, pvp: 5, iva: true, h: 150 },
+  { id: '375', ml: '375 ml', label: 'Media', mayorista: 7, pvp: 10, iva: true, h: 212 },
+  { id: '160', ml: '160 ml', label: 'Mini', mayorista: 3.5, pvp: 5, iva: true, h: 190 },
 ] as const
 
 type SizeId = (typeof SIZES)[number]['id']

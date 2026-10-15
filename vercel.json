@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [{ "source": "/proveedores", "destination": "/index.html" }],
+  "redirects": [{ "source": "/proveedores", "destination": "/distribuidores", "permanent": true }],
+  "rewrites": [{ "source": "/distribuidores", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(video|images)/(.*)",

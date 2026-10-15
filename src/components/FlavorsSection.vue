@@ -134,7 +134,7 @@ const STAGGER = 140
 }
 
 .b--375 {
-  height: 130px;
+  height: 96px;
 }
 
 .b--160 {
@@ -220,7 +220,7 @@ const STAGGER = 140
   }
 
   .b--375 {
-    height: 200px;
+    height: 146px;
   }
 
   .b--160 {
@@ -258,7 +258,7 @@ const STAGGER = 140
   }
 
   .b--375 {
-    height: clamp(170px, 16vw, 230px);
+    height: clamp(126px, 11.8vw, 168px);
   }
 
   .b--160 {

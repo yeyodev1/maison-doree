@@ -11,10 +11,10 @@ import WhereSection from './components/WhereSection.vue'
 import ContactSection from './components/ContactSection.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import FilmModal from './components/FilmModal.vue'
-import ProveedoresPage from './components/ProveedoresPage.vue'
+import DistribuidoresPage from './components/DistribuidoresPage.vue'
 
-// /proveedores: lista de precios para distribuidores, solo por link (no está en el menú)
-const proveedores = location.pathname.replace(/\/+$/, '') === '/proveedores'
+// /distribuidores: lista de precios para distribuidores, solo por link (no está en el menú)
+const distribuidores = location.pathname.replace(/\/+$/, '') === '/distribuidores'
 
 // Propuesta de color del footer: ?footer=blanco | ?footer=gris (por defecto)
 const footer = new URLSearchParams(location.search).get('footer') === 'blanco' ? 'blanco' : 'gris'
@@ -28,7 +28,7 @@ function play(src: string, title: string) {
 <template>
   <AgeGate />
 
-  <ProveedoresPage v-if="proveedores" />
+  <DistribuidoresPage v-if="distribuidores" />
 
   <template v-else>
   <SiteHeader />
