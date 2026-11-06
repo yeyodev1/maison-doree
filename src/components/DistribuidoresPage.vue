@@ -552,17 +552,6 @@ onBeforeUnmount(() => {
   color: var(--cream-dim);
 }
 
-.btn--solid {
-  background: var(--cream);
-  color: var(--wine-800);
-  border-color: var(--cream);
-}
-
-.btn--solid:hover {
-  background: transparent;
-  color: var(--cream);
-}
-
 .bottom {
   padding: 32px var(--gutter) 48px;
   border-top: 1px solid var(--cream-faint);

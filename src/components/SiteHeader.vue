@@ -31,6 +31,7 @@ const left = [
 const right = [
   { label: 'Dónde encontrarnos', href: '#donde' },
   { label: 'Contáctanos', href: '#contacto' },
+  { label: 'Comprar', href: '/pagar' },
 ]
 </script>
 

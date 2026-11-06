@@ -13,11 +13,12 @@ import SiteFooter from './components/SiteFooter.vue'
 import FilmModal from './components/FilmModal.vue'
 import DistribuidoresPage from './components/DistribuidoresPage.vue'
 import PagosPage from './components/PagosPage.vue'
+import AdminPage from './components/AdminPage.vue'
 
 // /distribuidores: lista de precios para distribuidores, solo por link (no está en el menú)
 const path = location.pathname.replace(/\/+$/, '')
 const distribuidores = path === '/distribuidores'
-// /pagar y /pay-response: pagos con PayPhone (api/payphone.ts)
+// /pagar (tienda), /pay-response (PayPhone) y /admin (precios y pedidos), ver api/
 const pagos = path === '/pagar' || path === '/pay-response'
 
 // Propuesta de color del footer: ?footer=blanco | ?footer=gris (por defecto)
@@ -35,6 +36,8 @@ function play(src: string, title: string) {
   <DistribuidoresPage v-if="distribuidores" />
 
   <PagosPage v-else-if="pagos" :respuesta="path === '/pay-response'" />
+
+  <AdminPage v-else-if="path === '/admin'" />
 
   <template v-else>
   <SiteHeader />

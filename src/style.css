@@ -118,6 +118,17 @@ button {
   color: var(--wine-800);
 }
 
+.btn--solid {
+  background: var(--cream);
+  color: var(--wine-800);
+  border-color: var(--cream);
+}
+
+.btn--solid:hover {
+  background: transparent;
+  color: var(--cream);
+}
+
 /* Separador fino entre secciones */
 .rule {
   width: min(1200px, calc(100% - 2 * var(--gutter)));

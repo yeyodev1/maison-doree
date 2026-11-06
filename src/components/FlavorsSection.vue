@@ -1,5 +1,13 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
 import { FLAVORS } from '../data'
+
+// Precio de la mini (el más bajo), lo edita Douglas en /admin
+const desde = ref<number | null>(null)
+onMounted(async () => {
+  const p = await fetch('/api/precios').then((r) => r.json()).catch(() => null)
+  if (p) desde.value = Math.min(...(Object.values(p) as number[]))
+})
 
 // Los cuatro sabores a la vista de golpe; entran escalonados con v-reveal
 const STAGGER = 140
@@ -33,6 +41,8 @@ const STAGGER = 140
           <h3 class="display flavor__name">{{ f.name }}</h3>
           <p class="flavor__es">{{ f.es }}</p>
           <p class="flavor__note">{{ f.note }}</p>
+          <p v-if="desde" class="flavor__price">Desde ${{ desde.toFixed(2).replace('.', ',') }}</p>
+          <a class="btn flavor__buy" :href="`/pagar?sabor=${f.id}`">Comprar</a>
         </div>
       </li>
     </ul>
@@ -177,6 +187,20 @@ const STAGGER = 140
   text-wrap: balance;
   color: var(--cream-dim);
   text-wrap: pretty;
+}
+
+.flavor__price {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+
+.flavor__buy {
+  min-height: 44px;
+  padding: 0 24px;
+  font-size: 0.72rem;
 }
 
 /* Hover sutil: las botellas suben un poco y el halo se enciende */

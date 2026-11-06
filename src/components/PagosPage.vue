@@ -1,29 +1,61 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { WHATSAPP } from '../data'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { FLAVORS, WHATSAPP } from '../data'
 
-// /pagar: panel de pago con tarjeta (PayPhone). /pay-response: PayPhone vuelve aquí y confirmamos el pago.
-// Se puede precargar: /pagar?monto=42&concepto=Pedido%20Juan
+// /pagar: tienda (elige sabores y tamaños, paga con tarjeta por PayPhone)
+// /pagar?monto=42&concepto=Pedido%20Juan: cobro de monto libre
+// /pay-response: PayPhone vuelve aquí y confirmamos el pago
 const props = defineProps<{ respuesta: boolean }>()
 const q = new URLSearchParams(location.search)
+const libre = q.has('monto')
 const money = (n: number) => `$${n.toFixed(2).replace('.', ',')}`
+
+const SIZES = [
+  { id: '750', ml: '750 ml', img: 'bottle' },
+  { id: '375', ml: '375 ml', img: 'ticket' },
+  { id: '160', ml: '160 ml', img: 'mini' },
+] as const
+
+// Tienda
+const precios = ref<Record<string, number> | null>(null)
+const cant = reactive<Record<string, number>>({})
+const key = (sabor: string, tam: string) => `${sabor}|${tam}`
+const sabor = q.get('sabor')
+if (sabor && FLAVORS.some((f) => f.id === sabor)) cant[key(sabor, '750')] = 1
+
+function step(k: string, d: number) {
+  cant[k] = Math.max(0, Math.min(99, (cant[k] || 0) + d))
+}
+
+const items = computed(() =>
+  Object.entries(cant)
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => {
+      const [s, tam] = k.split('|')
+      return { sabor: s, tam, cant: n }
+    }),
+)
+const total = computed(() => items.value.reduce((t, it) => t + (precios.value?.[it.tam] ?? 0) * it.cant, 0))
 
 // Formulario
 const monto = ref<number | null>(Number(q.get('monto')) || null)
 const concepto = ref(q.get('concepto') ?? '')
-const email = ref('')
-const telefono = ref('')
+const cliente = reactive({ nombre: '', telefono: '', email: '', direccion: '', ciudad: '' })
 const enviando = ref(false)
 const error = ref('')
 
 async function pagar() {
   error.value = ''
+  if (!libre && !items.value.length) {
+    error.value = 'Agrega al menos una botella.'
+    return
+  }
   enviando.value = true
   try {
     const res = await fetch('/api/payphone', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ monto: monto.value, concepto: concepto.value, email: email.value, telefono: telefono.value }),
+      body: JSON.stringify(libre ? { monto: monto.value, concepto: concepto.value, cliente } : { items: items.value, cliente }),
     })
     const data = await res.json()
     if (!res.ok || !data.url) throw new Error(data.error || 'No pudimos iniciar el pago.')
@@ -41,13 +73,16 @@ const resultado = ref<Resultado | null>(null)
 let robots: HTMLMetaElement | null = null
 const prevTitle = document.title
 onMounted(async () => {
-  document.title = 'Pagos — Maison Dorée'
+  document.title = 'Comprar — Maison Dorée'
   robots = document.createElement('meta')
   robots.name = 'robots'
   robots.content = 'noindex, nofollow'
   document.head.appendChild(robots)
 
-  if (!props.respuesta) return
+  if (!props.respuesta) {
+    if (!libre) precios.value = await fetch('/api/precios').then((r) => r.json()).catch(() => null)
+    return
+  }
   try {
     const res = await fetch(`/api/payphone?${new URLSearchParams({ id: q.get('id') ?? '', clientTransactionId: q.get('clientTransactionId') ?? '' })}`)
     resultado.value = await res.json()
@@ -70,40 +105,8 @@ onBeforeUnmount(() => {
   </header>
 
   <main class="pay">
-    <!-- Panel de pago -->
-    <section v-if="!respuesta" class="card" aria-labelledby="pay-title">
-      <p class="eyebrow">Pagos</p>
-      <h1 id="pay-title" class="display title">Paga tu pedido</h1>
-      <p class="sub">Pago seguro con tarjeta de crédito o débito a través de PayPhone.</p>
-
-      <form class="form" @submit.prevent="pagar">
-        <label>
-          <span>Monto a pagar (USD, IVA incluido)</span>
-          <input v-model.number="monto" type="number" inputmode="decimal" min="1" max="10000" step="0.01" required placeholder="0,00" />
-        </label>
-        <label>
-          <span>Concepto</span>
-          <input v-model="concepto" type="text" maxlength="100" placeholder="Ej.: Pedido de 6 botellas" />
-        </label>
-        <label>
-          <span>Correo (opcional)</span>
-          <input v-model="email" type="email" maxlength="120" autocomplete="email" />
-        </label>
-        <label>
-          <span>Teléfono (opcional)</span>
-          <input v-model="telefono" type="tel" maxlength="15" autocomplete="tel" placeholder="+593…" />
-        </label>
-
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
-
-        <button class="btn btn--solid" type="submit" :disabled="enviando">
-          {{ enviando ? 'Abriendo PayPhone…' : monto ? `Pagar ${money(monto)}` : 'Pagar' }}
-        </button>
-      </form>
-    </section>
-
     <!-- Respuesta de PayPhone -->
-    <section v-else class="card" aria-live="polite">
+    <section v-if="respuesta" class="card" aria-live="polite">
       <template v-if="!resultado">
         <p class="eyebrow">Pagos</p>
         <h1 class="display title">Confirmando tu pago…</h1>
@@ -115,7 +118,7 @@ onBeforeUnmount(() => {
         <p class="sub">Recibimos tu pago. Te escribiremos para coordinar la entrega.</p>
         <dl class="facts">
           <div><dt>Monto</dt><dd>{{ money(resultado.amount ?? 0) }}</dd></div>
-          <div v-if="resultado.reference"><dt>Concepto</dt><dd>{{ resultado.reference }}</dd></div>
+          <div v-if="resultado.reference"><dt>Pedido</dt><dd>{{ resultado.reference }}</dd></div>
           <div v-if="resultado.cardBrand"><dt>Tarjeta</dt><dd>{{ resultado.cardBrand }} ···· {{ resultado.lastDigits }}</dd></div>
           <div><dt>Autorización</dt><dd>{{ resultado.authorizationCode }}</dd></div>
           <div><dt>Transacción</dt><dd>{{ resultado.transactionId }}</dd></div>
@@ -133,6 +136,81 @@ onBeforeUnmount(() => {
         </div>
       </template>
     </section>
+
+    <!-- Tienda / cobro libre -->
+    <form v-else class="card" :class="{ 'card--wide': !libre }" aria-labelledby="pay-title" @submit.prevent="pagar">
+      <p class="eyebrow">{{ libre ? 'Pagos' : 'Tienda' }}</p>
+      <h1 id="pay-title" class="display title">{{ libre ? 'Paga tu pedido' : 'Compra en línea' }}</h1>
+      <p class="sub">Pago seguro con tarjeta de crédito o débito a través de PayPhone. Precios con IVA incluido.</p>
+
+      <template v-if="libre">
+        <div class="fields">
+          <label>
+            <span>Monto a pagar (USD, IVA incluido)</span>
+            <input v-model.number="monto" type="number" inputmode="decimal" min="1" max="10000" step="0.01" required placeholder="0,00" />
+          </label>
+          <label>
+            <span>Concepto</span>
+            <input v-model="concepto" type="text" maxlength="100" placeholder="Ej.: Pedido de 6 botellas" />
+          </label>
+        </div>
+      </template>
+
+      <template v-else>
+        <p v-if="!precios" class="sub">Cargando precios…</p>
+        <ul v-else class="shop">
+          <li v-for="f in FLAVORS" :key="f.id" class="item" :style="{ '--accent': f.accent }">
+            <img class="item__img" :src="f.bottle" :alt="f.name" width="215" height="900" loading="lazy" />
+            <div class="item__body">
+              <h2 class="display item__name">{{ f.name }}</h2>
+              <div v-for="s in SIZES" :key="s.id" class="row">
+                <span class="row__label">{{ s.ml }} <strong>{{ money(precios[s.id]) }}</strong></span>
+                <div class="stepper">
+                  <button type="button" :aria-label="`Quitar ${f.name} ${s.ml}`" @click="step(key(f.id, s.id), -1)">−</button>
+                  <output :aria-label="`${f.name} ${s.ml}`">{{ cant[key(f.id, s.id)] || 0 }}</output>
+                  <button type="button" :aria-label="`Agregar ${f.name} ${s.ml}`" @click="step(key(f.id, s.id), 1)">+</button>
+                </div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </template>
+
+      <fieldset class="fields">
+        <legend>{{ libre ? 'Tus datos (opcional)' : 'Datos de entrega' }}</legend>
+        <label>
+          <span>Nombre</span>
+          <input v-model="cliente.nombre" type="text" maxlength="80" autocomplete="name" :required="!libre" />
+        </label>
+        <label>
+          <span>Teléfono</span>
+          <input v-model="cliente.telefono" type="tel" maxlength="15" autocomplete="tel" placeholder="09…" :required="!libre" />
+        </label>
+        <label>
+          <span>Correo</span>
+          <input v-model="cliente.email" type="email" maxlength="120" autocomplete="email" />
+        </label>
+        <template v-if="!libre">
+          <label>
+            <span>Dirección de entrega</span>
+            <input v-model="cliente.direccion" type="text" maxlength="200" autocomplete="street-address" required />
+          </label>
+          <label>
+            <span>Ciudad</span>
+            <input v-model="cliente.ciudad" type="text" maxlength="60" autocomplete="address-level2" />
+          </label>
+        </template>
+      </fieldset>
+
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+      <button class="btn btn--solid pay__btn" type="submit" :disabled="enviando">
+        <template v-if="enviando">Abriendo PayPhone…</template>
+        <template v-else-if="libre">{{ monto ? `Pagar ${money(monto)}` : 'Pagar' }}</template>
+        <template v-else>{{ total ? `Pagar ${money(total)}` : 'Pagar' }}</template>
+      </button>
+      <p v-if="!libre" class="note">Te escribimos por WhatsApp para coordinar la entrega.</p>
+    </form>
   </main>
 
   <footer class="bottom">
@@ -186,6 +264,10 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
+.card--wide {
+  max-width: 760px;
+}
+
 .card .eyebrow {
   margin: 0;
 }
@@ -201,16 +283,106 @@ onBeforeUnmount(() => {
   text-wrap: balance;
 }
 
-.form {
+/* Productos */
+.shop {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--cream-faint);
+  border-radius: 18px;
+  text-align: left;
+}
+
+.item__img {
+  width: 56px;
+  height: 160px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 18px color-mix(in srgb, var(--accent) 40%, transparent));
+}
+
+.item__name {
+  margin: 0 0 6px;
+  font-size: 1.3rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--cream-faint);
+}
+
+.row__label {
+  font-size: 0.9rem;
+  color: var(--cream-dim);
+}
+
+.row__label strong {
+  margin-left: 6px;
+  color: var(--cream);
+  font-weight: 600;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stepper button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--cream-faint);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cream);
+  font-size: 1.1rem;
+}
+
+.stepper button:hover {
+  border-color: var(--cream);
+}
+
+.stepper output {
+  min-width: 28px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Formulario */
+.fields {
   display: flex;
   flex-direction: column;
   gap: 14px;
   width: 100%;
-  margin-top: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
   text-align: left;
 }
 
-.form label {
+.fields legend {
+  margin-bottom: 4px;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.fields label {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -219,7 +391,7 @@ onBeforeUnmount(() => {
   color: var(--cream-dim);
 }
 
-.form input {
+.fields input {
   min-height: 48px;
   padding: 0 14px;
   border: 1px solid var(--cream-faint);
@@ -231,19 +403,27 @@ onBeforeUnmount(() => {
   letter-spacing: normal;
 }
 
-.form input:focus-visible {
+.fields input:focus-visible,
+.stepper button:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 1px;
 }
 
-.form .btn {
+.pay__btn {
+  width: 100%;
   margin-top: 8px;
   justify-content: center;
 }
 
-.form .btn:disabled {
+.pay__btn:disabled {
   opacity: 0.6;
   cursor: progress;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--cream-dim);
 }
 
 .error {

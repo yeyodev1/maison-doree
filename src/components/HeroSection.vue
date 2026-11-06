@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { WHATSAPP } from '../data'
 
 const emit = defineEmits<{ play: [src: string, title: string] }>()
 
@@ -39,7 +38,7 @@ function togglePause() {
       </h1>
       <p v-reveal:550 class="hero__sub">Prueba sus diferentes sabores.</p>
       <div v-reveal:750 class="hero__actions">
-        <a class="btn" :href="WHATSAPP" target="_blank" rel="noopener">Compra ahora</a>
+        <a class="btn" href="/pagar">Compra ahora</a>
         <button
           class="hero__film"
           type="button"
