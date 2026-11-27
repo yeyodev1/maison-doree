@@ -73,7 +73,7 @@ function receta(id: string) {
   <SiteFooter :variant="footer" />
   </template>
 
-  <a class="wa" :href="WHATSAPP" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
+  <a class="wa" :class="{ 'wa--up': pagos }" :href="WHATSAPP" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
     <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
       <path
         fill="currentColor"
@@ -87,6 +87,13 @@ function receta(id: string) {
 </template>
 
 <style scoped>
+/* En el checkout del celular sube para no tapar la barra del total */
+@media (max-width: 959px) {
+  .wa.wa--up {
+    bottom: 210px;
+  }
+}
+
 .wa {
   position: fixed;
   right: 20px;

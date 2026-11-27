@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ENTREGA, ENVIO, FLAVORS, MOTIVOS, WHATSAPP } from '../data'
 import ShippingBar from './ShippingBar.vue'
 
-// /pagar: tienda (elige sabores y tamaños, paga con tarjeta por PayPhone)
+// /pagar: tienda en 3 pasos (botellas → regalo → entrega) y pago con tarjeta por PayPhone
 // /pagar?monto=42&concepto=Pedido%20Juan: cobro de monto libre
 // /pay-response: PayPhone vuelve aquí y confirmamos el pago
 const props = defineProps<{ respuesta: boolean }>()
@@ -16,17 +16,21 @@ const SIZES = [
   { id: '375', ml: '375 ml', img: 'ticket' },
   { id: '160', ml: '160 ml', img: 'mini' },
 ] as const
+type SizeId = (typeof SIZES)[number]['id']
 
 // Tienda
 const precios = ref<Record<string, number> | null>(null)
 const cant = reactive<Record<string, number>>({})
 const key = (sabor: string, tam: string) => `${sabor}|${tam}`
+// Tamaño que se está mirando en cada tarjeta de sabor
+const talla = reactive<Record<string, SizeId>>(Object.fromEntries(FLAVORS.map((f) => [f.id, '750'])))
 const sabor = q.get('sabor')
 if (sabor && FLAVORS.some((f) => f.id === sabor)) cant[key(sabor, '750')] = 1
 
 function step(k: string, d: number) {
   cant[k] = Math.max(0, Math.min(99, (cant[k] || 0) + d))
 }
+const enTarjeta = (sabor: string) => SIZES.reduce((t, s) => t + (cant[key(sabor, s.id)] || 0), 0)
 
 const items = computed(() =>
   Object.entries(cant)
@@ -36,7 +40,15 @@ const items = computed(() =>
       return { sabor: s, tam, cant: n }
     }),
 )
-const total = computed(() => items.value.reduce((t, it) => t + (precios.value?.[it.tam] ?? 0) * it.cant, 0))
+const lineas = computed(() =>
+  items.value.map((it) => {
+    const f = FLAVORS.find((x) => x.id === it.sabor)!
+    const s = SIZES.find((x) => x.id === it.tam)!
+    return { ...it, k: key(it.sabor, it.tam), f, ml: s.ml, img: f[s.img], sub: (precios.value?.[it.tam] ?? 0) * it.cant }
+  }),
+)
+const unidades = computed(() => items.value.reduce((t, it) => t + it.cant, 0))
+const total = computed(() => lineas.value.reduce((t, l) => t + l.sub, 0))
 
 // Formulario
 const monto = ref<number | null>(Number(q.get('monto')) || null)
@@ -47,6 +59,31 @@ const esRegalo = ref(q.has('regalo'))
 const regalo = reactive({ para: '', de: '', motivo: '', mensaje: '' })
 const enviando = ref(false)
 const error = ref('')
+
+// Pasos: solo se dibuja el paso actual, así la validación nativa revisa solo sus campos
+const PASOS = ['Botellas', 'Regalo', 'Entrega'] as const
+const paso = ref(1)
+const tituloPaso = ref<HTMLElement | null>(null)
+const verPedido = ref(false)
+const accion = computed(() => (paso.value === 1 ? 'Continuar al regalo' : paso.value === 2 ? 'Continuar a la entrega' : total.value ? `Pagar ${money(total.value)}` : 'Pagar'))
+
+async function ir(n: number) {
+  error.value = ''
+  paso.value = n
+  verPedido.value = false
+  await nextTick()
+  window.scrollTo({ top: 0 })
+  tituloPaso.value?.focus({ preventScroll: true })
+}
+
+function siguiente() {
+  if (!items.value.length) {
+    ;(paso.value === 1 ? Promise.resolve() : ir(1)).then(() => (error.value = 'Agrega al menos una botella para continuar.'))
+    return
+  }
+  if (paso.value < 3) ir(paso.value + 1)
+  else pagar()
+}
 
 async function pagar() {
   error.value = ''
@@ -102,16 +139,20 @@ onBeforeUnmount(() => {
 
 <template>
   <ShippingBar v-if="!libre" />
-  <header class="top">
+  <header class="top" :class="{ 'top--shop': !libre && !respuesta }">
     <a class="top__brand" href="/" aria-label="Maison Dorée, ir al inicio">
       <img src="/images/wordmark.png" alt="Maison Dorée" width="180" height="53" />
       <span>Ecuadorian &amp; French cream liqueur</span>
     </a>
+    <p v-if="!libre && !respuesta" class="top__safe">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Z" /></svg>
+      <span>Pago seguro<span class="top__pp"> con PayPhone</span></span>
+    </p>
   </header>
 
-  <main class="pay">
-    <!-- Respuesta de PayPhone -->
-    <section v-if="respuesta" class="card" aria-live="polite">
+  <!-- Respuesta de PayPhone -->
+  <main v-if="respuesta" class="pay">
+    <section class="card" aria-live="polite">
       <template v-if="!resultado">
         <p class="eyebrow">Pagos</p>
         <h1 class="display title">Confirmando tu pago…</h1>
@@ -141,123 +182,224 @@ onBeforeUnmount(() => {
         </div>
       </template>
     </section>
+  </main>
 
-    <!-- Tienda / cobro libre -->
-    <form v-else class="card" :class="{ 'card--wide': !libre }" aria-labelledby="pay-title" @submit.prevent="pagar">
-      <p class="eyebrow">{{ libre ? 'Pagos' : 'Tienda' }}</p>
-      <h1 id="pay-title" class="display title">{{ libre ? 'Paga tu pedido' : 'Compra en línea' }}</h1>
+  <!-- Cobro de monto libre -->
+  <main v-else-if="libre" class="pay">
+    <form class="card" aria-labelledby="pay-title" @submit.prevent="pagar">
+      <p class="eyebrow">Pagos</p>
+      <h1 id="pay-title" class="display title">Paga tu pedido</h1>
       <p class="sub">Pago seguro con tarjeta de crédito o débito a través de PayPhone. Precios con IVA incluido.</p>
+      <div class="fields">
+        <label>
+          <span>Monto a pagar (USD, IVA incluido)</span>
+          <input v-model.number="monto" type="number" inputmode="decimal" min="1" max="10000" step="0.01" required placeholder="0,00" />
+        </label>
+        <label>
+          <span>Concepto</span>
+          <input v-model="concepto" type="text" maxlength="100" placeholder="Ej.: Pedido de 6 botellas" />
+        </label>
+      </div>
+      <fieldset class="fields">
+        <legend>Tus datos (opcional)</legend>
+        <label><span>Nombre</span><input v-model="cliente.nombre" type="text" maxlength="80" autocomplete="name" /></label>
+        <label><span>Teléfono</span><input v-model="cliente.telefono" type="tel" maxlength="15" autocomplete="tel" placeholder="09…" /></label>
+        <label><span>Correo</span><input v-model="cliente.email" type="email" maxlength="120" autocomplete="email" /></label>
+      </fieldset>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <button class="btn btn--solid pay__btn" type="submit" :disabled="enviando">
+        {{ enviando ? 'Abriendo PayPhone…' : monto ? `Pagar ${money(monto)}` : 'Pagar' }}
+      </button>
+    </form>
+  </main>
 
-      <template v-if="libre">
-        <div class="fields">
-          <label>
-            <span>Monto a pagar (USD, IVA incluido)</span>
-            <input v-model.number="monto" type="number" inputmode="decimal" min="1" max="10000" step="0.01" required placeholder="0,00" />
-          </label>
-          <label>
-            <span>Concepto</span>
-            <input v-model="concepto" type="text" maxlength="100" placeholder="Ej.: Pedido de 6 botellas" />
-          </label>
+  <!-- Tienda en 3 pasos -->
+  <main v-else class="co">
+    <form class="co__grid" aria-labelledby="co-title" @submit.prevent="siguiente">
+      <div class="co__main">
+        <div class="co__head">
+          <h1 id="co-title" class="display co__title">Tu pedido</h1>
+          <nav aria-label="Pasos de la compra">
+            <ol class="steps">
+              <li v-for="(p, i) in PASOS" :key="p" :class="{ 'is-done': i + 1 < paso, 'is-on': i + 1 === paso }">
+                <button v-if="i + 1 < paso" type="button" class="steps__btn" @click="ir(i + 1)">
+                  <span class="steps__n" aria-hidden="true">✓</span>{{ p }}<span class="sr-only"> (listo, volver a este paso)</span>
+                </button>
+                <span v-else class="steps__btn" :aria-current="i + 1 === paso ? 'step' : undefined">
+                  <span class="steps__n" aria-hidden="true">{{ i + 1 }}</span>{{ p }}
+                </span>
+              </li>
+            </ol>
+          </nav>
         </div>
-      </template>
 
-      <template v-else>
-        <p v-if="!precios" class="sub">Cargando precios…</p>
-        <ul v-else class="shop">
-          <li v-for="f in FLAVORS" :key="f.id" class="item" :style="{ '--accent': f.accent }">
-            <img class="item__img" :src="f.bottle" :alt="f.name" width="215" height="900" loading="lazy" />
-            <div class="item__body">
-              <h2 class="display item__name">{{ f.name }}</h2>
-              <div v-for="s in SIZES" :key="s.id" class="row">
-                <span class="row__label">{{ s.ml }} <strong>{{ money(precios[s.id]) }}</strong></span>
+        <!-- Paso 1: botellas -->
+        <section v-if="paso === 1" class="panel" aria-labelledby="paso-1">
+          <header class="panel__head">
+            <h2 id="paso-1" ref="tituloPaso" tabindex="-1" class="panel__title">Elige tus botellas</h2>
+            <p class="panel__sub">Escoge el sabor y el tamaño. Precios con IVA incluido.</p>
+          </header>
+          <p v-if="!precios" class="panel__sub">Cargando precios…</p>
+          <ul v-else class="shop">
+            <li v-for="f in FLAVORS" :key="f.id" class="prod" :class="{ 'prod--on': enTarjeta(f.id) }" :style="{ '--accent': f.accent }">
+              <div class="prod__media">
+                <img :src="f.bottle" :alt="f.name" width="215" height="900" loading="lazy" />
+                <span v-if="enTarjeta(f.id)" class="prod__badge">{{ enTarjeta(f.id) }} en tu pedido</span>
+              </div>
+              <div class="prod__body">
+                <h3 class="display prod__name">{{ f.name }}</h3>
+                <p class="prod__es">{{ f.es }}</p>
+                <fieldset class="sizes">
+                  <legend class="sr-only">Tamaño de {{ f.name }}</legend>
+                  <label v-for="s in SIZES" :key="s.id" class="size">
+                    <input v-model="talla[f.id]" type="radio" :name="`talla-${f.id}`" :value="s.id" />
+                    <span class="size__ml">{{ s.ml }}</span>
+                    <span class="size__pr">{{ money(precios[s.id]) }}</span>
+                    <span v-if="cant[key(f.id, s.id)]" class="size__dot" aria-hidden="true">{{ cant[key(f.id, s.id)] }}</span>
+                  </label>
+                </fieldset>
                 <div class="stepper">
-                  <button type="button" :aria-label="`Quitar ${f.name} ${s.ml}`" @click="step(key(f.id, s.id), -1)">−</button>
-                  <output :aria-label="`${f.name} ${s.ml}`">{{ cant[key(f.id, s.id)] || 0 }}</output>
-                  <button type="button" :aria-label="`Agregar ${f.name} ${s.ml}`" @click="step(key(f.id, s.id), 1)">+</button>
+                  <button type="button" :aria-label="`Quitar ${f.name} ${talla[f.id]} ml`" :disabled="!cant[key(f.id, talla[f.id])]" @click="step(key(f.id, talla[f.id]), -1)">−</button>
+                  <output :aria-label="`${f.name} ${talla[f.id]} ml en tu pedido`">{{ cant[key(f.id, talla[f.id])] || 0 }}</output>
+                  <button type="button" :aria-label="`Agregar ${f.name} ${talla[f.id]} ml`" @click="step(key(f.id, talla[f.id]), 1)">+</button>
                 </div>
               </div>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Paso 2: regalo -->
+        <section v-else-if="paso === 2" class="panel" aria-labelledby="paso-2">
+          <header class="panel__head">
+            <h2 id="paso-2" ref="tituloPaso" tabindex="-1" class="panel__title">¿Para quién es?</h2>
+            <p class="panel__sub">Todas las botellas van envueltas en nuestro papel mate color vino con el cóndor de la casa.</p>
+          </header>
+
+          <fieldset class="choice">
+            <legend class="sr-only">¿Es para ti o es un regalo?</legend>
+            <label class="opt">
+              <input v-model="esRegalo" type="radio" name="regalo" :value="false" />
+              <span class="opt__t">Es para mí</span>
+              <span class="opt__d">Llega envuelta, lista para abrir y servir.</span>
+            </label>
+            <label class="opt">
+              <input v-model="esRegalo" type="radio" name="regalo" :value="true" />
+              <img class="opt__img" src="/images/caja-regalo.jpg" alt="" width="1600" height="1986" />
+              <span class="opt__t">Es un regalo <em>Gratis</em></span>
+              <span class="opt__d">Escribimos tu carta a mano y va con la botella.</span>
+            </label>
+          </fieldset>
+
+          <div v-if="esRegalo" class="letter">
+            <div class="fields">
+              <div class="pair">
+                <label>
+                  <span>Para (quién recibe)</span>
+                  <input v-model="regalo.para" type="text" maxlength="80" required placeholder="Ej.: María" enterkeyhint="next" />
+                </label>
+                <label>
+                  <span>De parte de</span>
+                  <input v-model="regalo.de" type="text" maxlength="80" required placeholder="Ej.: Andrés" enterkeyhint="next" />
+                </label>
+              </div>
+              <label>
+                <span>Motivo</span>
+                <select v-model="regalo.motivo" required>
+                  <option value="" disabled>Elige la ocasión</option>
+                  <option v-for="m in MOTIVOS" :key="m">{{ m }}</option>
+                </select>
+              </label>
+              <label>
+                <span>¿Qué quieres que diga la carta?</span>
+                <textarea v-model="regalo.mensaje" rows="6" maxlength="600" required placeholder="Escribe tu dedicatoria, o cuéntanos la idea y nosotros la escribimos a mano."></textarea>
+                <small class="count">{{ regalo.mensaje.length }}/600</small>
+              </label>
             </div>
-          </li>
+
+            <figure class="paper" aria-label="Vista previa de la carta">
+              <span class="paper__seal" aria-hidden="true">{{ regalo.motivo || 'Maison Dorée' }}</span>
+              <p class="paper__to">Para {{ regalo.para || '…' }},</p>
+              <p class="paper__msg">{{ regalo.mensaje || 'Aquí va tu mensaje, escrito a mano por nuestro equipo.' }}</p>
+              <p class="paper__from">Con cariño,<br />{{ regalo.de || '…' }}</p>
+              <figcaption>Así la escribimos a mano</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <!-- Paso 3: entrega -->
+        <section v-else class="panel" aria-labelledby="paso-3">
+          <header class="panel__head">
+            <h2 id="paso-3" ref="tituloPaso" tabindex="-1" class="panel__title">{{ esRegalo ? '¿A dónde lo enviamos?' : 'Datos de entrega' }}</h2>
+            <p class="panel__sub">{{ ENTREGA }}. Te escribimos por WhatsApp para coordinar.</p>
+          </header>
+          <div class="fields fields--2">
+            <label>
+              <span>Tu nombre</span>
+              <input v-model="cliente.nombre" type="text" maxlength="80" autocomplete="name" required enterkeyhint="next" />
+            </label>
+            <label>
+              <span>Tu teléfono (WhatsApp)</span>
+              <input v-model="cliente.telefono" type="tel" maxlength="15" autocomplete="tel" placeholder="09…" required enterkeyhint="next" />
+            </label>
+            <label class="span-2">
+              <span>Tu correo (opcional)</span>
+              <input v-model="cliente.email" type="email" maxlength="120" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="next" />
+            </label>
+            <label class="span-2">
+              <span>{{ esRegalo ? `Dirección de ${regalo.para || 'quien recibe'}` : 'Dirección de entrega' }}</span>
+              <textarea v-model="cliente.direccion" rows="2" maxlength="200" autocomplete="street-address" required placeholder="Calle, número, referencia"></textarea>
+            </label>
+            <label>
+              <span>Ciudad</span>
+              <input v-model="cliente.ciudad" type="text" maxlength="60" autocomplete="address-level2" required enterkeyhint="done" />
+            </label>
+          </div>
+        </section>
+
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+        <div class="co__nav">
+          <button v-if="paso > 1" type="button" class="back" @click="ir(paso - 1)">← Volver</button>
+        </div>
+      </div>
+
+      <!-- Resumen: columna fija en computadora, barra abajo en el celular -->
+      <aside class="sum" :class="{ 'sum--open': verPedido }" aria-labelledby="sum-title">
+        <div class="sum__top">
+          <h2 id="sum-title" class="sum__title">Resumen</h2>
+          <button type="button" class="sum__toggle" :aria-expanded="verPedido" aria-controls="sum-detalle" @click="verPedido = !verPedido">
+            {{ verPedido ? 'Ocultar' : `Ver pedido (${unidades})` }}
+          </button>
+        </div>
+
+        <div id="sum-detalle" class="sum__detail">
+          <p v-if="!lineas.length" class="sum__empty">Aún no has elegido botellas.</p>
+          <ul v-else class="sum__lines">
+            <li v-for="l in lineas" :key="l.k">
+              <img :src="l.img" alt="" width="40" height="80" />
+              <span class="sum__name">{{ l.f.name }}<small>{{ l.ml }} · {{ l.cant }} × {{ money(precios?.[l.tam] ?? 0) }}</small></span>
+              <strong>{{ money(l.sub) }}</strong>
+            </li>
+          </ul>
+          <dl class="sum__rows">
+            <div><dt>Envío</dt><dd class="gold">Gratis</dd></div>
+            <div><dt>Envoltorio Maison Dorée</dt><dd class="gold">Incluido</dd></div>
+            <div v-if="esRegalo"><dt>Carta escrita a mano</dt><dd class="gold">Gratis</dd></div>
+          </dl>
+        </div>
+
+        <div class="sum__total">
+          <span>Total <small>IVA incluido</small></span>
+          <strong>{{ money(total) }}</strong>
+        </div>
+        <button class="btn btn--solid sum__btn" type="submit" :disabled="enviando">
+          {{ enviando ? 'Abriendo PayPhone…' : accion }}
+        </button>
+        <ul class="sum__perks">
+          <li>{{ ENVIO }}</li>
+          <li>Tarjeta de crédito o débito por PayPhone</li>
         </ul>
-      </template>
-
-      <section v-if="!libre" class="wrap" :class="{ 'wrap--on': esRegalo }" aria-labelledby="regalo-title">
-        <div class="wrap__head">
-          <img src="/images/caja-regalo.jpg" alt="" width="1600" height="1986" />
-          <div>
-            <h2 id="regalo-title" class="wrap__title">¿Es un regalo?</h2>
-            <p class="wrap__text">Todas las botellas van envueltas en nuestro papel color vino con el cóndor. Si es un regalo, escribimos tu carta a mano. <strong>Gratis.</strong></p>
-          </div>
-        </div>
-        <label class="switch">
-          <input v-model="esRegalo" type="checkbox" />
-          <span>Sí, es un regalo: incluir carta escrita a mano</span>
-        </label>
-
-        <div v-if="esRegalo" class="fields fields--gift">
-          <div class="pair">
-            <label>
-              <span>Para (quién recibe)</span>
-              <input v-model="regalo.para" type="text" maxlength="80" required placeholder="Ej.: María" />
-            </label>
-            <label>
-              <span>De parte de</span>
-              <input v-model="regalo.de" type="text" maxlength="80" required placeholder="Ej.: Andrés" />
-            </label>
-          </div>
-          <label>
-            <span>Motivo</span>
-            <select v-model="regalo.motivo" required>
-              <option value="" disabled>Elige la ocasión</option>
-              <option v-for="m in MOTIVOS" :key="m">{{ m }}</option>
-            </select>
-          </label>
-          <label>
-            <span>¿Qué quieres que diga la carta?</span>
-            <textarea v-model="regalo.mensaje" rows="5" maxlength="600" required placeholder="Escribe tu dedicatoria o cuéntanos la idea y nosotros la escribimos a mano."></textarea>
-            <small class="count">{{ regalo.mensaje.length }}/600</small>
-          </label>
-        </div>
-      </section>
-
-      <fieldset class="fields">
-        <legend>{{ libre ? 'Tus datos (opcional)' : esRegalo ? 'Tus datos y la dirección de quien recibe' : 'Datos de entrega' }}</legend>
-        <label>
-          <span>Nombre</span>
-          <input v-model="cliente.nombre" type="text" maxlength="80" autocomplete="name" :required="!libre" />
-        </label>
-        <label>
-          <span>Teléfono</span>
-          <input v-model="cliente.telefono" type="tel" maxlength="15" autocomplete="tel" placeholder="09…" :required="!libre" />
-        </label>
-        <label>
-          <span>Correo</span>
-          <input v-model="cliente.email" type="email" maxlength="120" autocomplete="email" />
-        </label>
-        <template v-if="!libre">
-          <label>
-            <span>{{ esRegalo ? 'Dirección de quien recibe el regalo' : 'Dirección de entrega' }}</span>
-            <input v-model="cliente.direccion" type="text" maxlength="200" autocomplete="street-address" required />
-          </label>
-          <label>
-            <span>Ciudad</span>
-            <input v-model="cliente.ciudad" type="text" maxlength="60" autocomplete="address-level2" />
-          </label>
-        </template>
-      </fieldset>
-
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
-
-      <button class="btn btn--solid pay__btn" type="submit" :disabled="enviando">
-        <template v-if="enviando">Abriendo PayPhone…</template>
-        <template v-else-if="libre">{{ monto ? `Pagar ${money(monto)}` : 'Pagar' }}</template>
-        <template v-else>{{ total ? `Pagar ${money(total)}` : 'Pagar' }}</template>
-      </button>
-      <ul v-if="!libre" class="perks">
-        <li>{{ ENVIO }}</li>
-        <li>{{ ENTREGA }}</li>
-        <li>Te escribimos por WhatsApp para coordinar la entrega</li>
-      </ul>
+      </aside>
     </form>
   </main>
 
@@ -273,6 +415,14 @@ onBeforeUnmount(() => {
   padding: 28px var(--gutter) 0;
 }
 
+.top--shop {
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
 .top__brand {
   display: flex;
   flex-direction: column;
@@ -281,7 +431,7 @@ onBeforeUnmount(() => {
 }
 
 .top__brand img {
-  width: clamp(120px, 12vw, 170px);
+  width: clamp(110px, 12vw, 160px);
   height: auto;
 }
 
@@ -291,132 +441,464 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.pay {
-  display: grid;
-  place-items: center;
-  min-height: 70vh;
-  padding: clamp(40px, 8vh, 80px) 16px;
+.top__safe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--cream-dim);
 }
 
-.card {
+.top__safe svg {
+  color: var(--gold);
+}
+
+/* ---------- Tienda ---------- */
+.co {
+  padding: clamp(24px, 5vh, 48px) var(--gutter) 0;
+}
+
+.co__grid {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-  max-width: 480px;
-  padding: clamp(28px, 5vw, 44px);
-  border: 1px solid var(--cream-faint);
-  border-radius: 24px;
-  background: linear-gradient(180deg, rgba(244, 233, 216, 0.05), transparent);
-  text-align: center;
+  gap: 32px;
+  max-width: 1240px;
+  margin: 0 auto;
 }
 
-.card--wide {
-  max-width: 760px;
+.co__main {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
 }
 
-.card .eyebrow {
+.co__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px 32px;
+}
+
+.co__title {
+  font-size: clamp(2.2rem, 6vw, 3.6rem);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin: 0;
-}
-
-.title {
-  margin: 0;
-  font-size: clamp(2rem, 7vw, 3.2rem);
-}
-
-.sub {
-  margin: 0;
-  color: var(--cream-dim);
-  text-wrap: balance;
-}
-
-/* Productos */
-.shop {
-  display: grid;
-  gap: 14px;
-  width: 100%;
-  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.item {
-  display: grid;
-  grid-template-columns: 56px 1fr;
+.steps__btn {
+  display: inline-flex;
   align-items: center;
-  gap: 16px;
-  padding: 16px;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px 0 6px;
   border: 1px solid var(--cream-faint);
-  border-radius: 18px;
-  text-align: left;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cream-dim);
+  font: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
 }
 
-.item__img {
-  width: 56px;
-  height: 160px;
-  object-fit: contain;
-  filter: drop-shadow(0 10px 18px color-mix(in srgb, var(--accent) 40%, transparent));
+.steps__n {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--cream-faint);
+  font-size: 0.75rem;
 }
 
-.item__name {
-  margin: 0 0 6px;
-  font-size: 1.3rem;
+.is-on .steps__btn {
+  border-color: var(--gold);
+  color: var(--cream);
 }
 
-.row {
+.is-on .steps__n {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--wine-900);
+  font-weight: 600;
+}
+
+.is-done .steps__btn {
+  cursor: pointer;
+  color: var(--cream);
+}
+
+.is-done .steps__n {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.is-done .steps__btn:hover {
+  border-color: var(--cream);
+}
+
+.panel {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 0;
-  border-top: 1px solid var(--cream-faint);
+  flex-direction: column;
+  gap: 22px;
 }
 
-.row__label {
-  font-size: 0.9rem;
+.panel__head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.panel__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.5rem, 3.4vw, 2rem);
+  outline: none;
+}
+
+.panel__sub {
+  margin: 0;
+  color: var(--cream-dim);
+  font-size: 0.95rem;
+  text-wrap: pretty;
+}
+
+/* Paso 1: tarjetas de sabor */
+.shop {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prod {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--cream-faint);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(244, 233, 216, 0.05), transparent 60%);
+  transition: border-color 0.3s var(--ease-out);
+}
+
+.prod--on {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.prod__media {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 230px;
+  background: radial-gradient(60% 70% at 50% 80%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%);
+}
+
+.prod__media img {
+  width: auto;
+  height: 200px;
+  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.45));
+}
+
+.prod__badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--wine-900);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.prod__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 18px 18px;
+}
+
+.prod__name {
+  font-size: 1.25rem;
+}
+
+.prod__es {
+  margin: -8px 0 0;
+  font-family: var(--font-script);
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--gold);
+}
+
+.sizes {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.size {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 9px 4px;
+  border: 1px solid var(--cream-faint);
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.size input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.size:has(input:checked) {
+  border-color: var(--cream);
+  background: rgba(244, 233, 216, 0.08);
+}
+
+.size:has(input:focus-visible) {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.size__ml {
+  font-size: 0.72rem;
   color: var(--cream-dim);
 }
 
-.row__label strong {
-  margin-left: 6px;
-  color: var(--cream);
+.size__pr {
+  font-size: 0.92rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.size__dot {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--wine-900);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 20px;
 }
 
 .stepper {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: space-between;
+  padding: 4px;
+  border: 1px solid var(--cream-faint);
+  border-radius: 999px;
 }
 
 .stepper button {
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--cream-faint);
+  width: 44px;
+  height: 44px;
+  border: 0;
   border-radius: 50%;
-  background: transparent;
+  background: rgba(244, 233, 216, 0.08);
   color: var(--cream);
-  font-size: 1.1rem;
+  font-size: 1.2rem;
 }
 
-.stepper button:hover {
-  border-color: var(--cream);
+.stepper button:last-child {
+  background: var(--cream);
+  color: var(--wine-800);
+}
+
+.stepper button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .stepper output {
-  min-width: 28px;
-  text-align: center;
+  font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
 }
 
-/* Formulario */
-.fields {
+.stepper button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* Paso 2: regalo */
+.choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.opt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 120px;
+  padding: 20px 20px 20px 56px;
+  border: 1px solid var(--cream-faint);
+  border-radius: 18px;
+  cursor: pointer;
+  transition: border-color 0.25s, background-color 0.25s;
+}
+
+.opt input {
+  position: absolute;
+  top: 22px;
+  left: 20px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+
+.opt:has(input:checked) {
+  border-color: var(--gold);
+  background: rgba(201, 162, 74, 0.08);
+}
+
+.opt__img {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 54px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 30px 30px 8px 8px;
+}
+
+.opt__t {
+  padding-right: 64px;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+}
+
+.opt__t em {
+  margin-left: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--wine-900);
+  font-family: var(--font-sans);
+  font-size: 0.62rem;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.opt__d {
+  padding-right: 64px;
+  font-size: 0.88rem;
+  color: var(--cream-dim);
+}
+
+.letter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.letter > .fields {
+  flex: 1 1 320px;
+}
+
+.paper {
+  position: relative;
+  flex: 1 1 280px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  margin: 0;
+  padding: 36px 30px 28px;
+  border-radius: 6px;
+  background: #f6ecdb;
+  color: #3a0805;
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6);
+  rotate: -1deg;
+}
+
+.paper__seal {
+  position: absolute;
+  top: -12px;
+  right: 22px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--wine-600);
+  color: var(--cream);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.paper p {
+  margin: 0;
+  font-family: var(--font-script);
+  font-size: 1.85rem;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.paper__msg {
+  min-height: 4em;
+}
+
+.paper__from {
+  align-self: flex-end;
+  text-align: right;
+}
+
+.paper figcaption {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(58, 8, 5, 0.25);
+  font-size: 0.66rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(58, 8, 5, 0.6);
+}
+
+/* Campos */
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   width: 100%;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
   border: 0;
   text-align: left;
@@ -439,150 +921,50 @@ onBeforeUnmount(() => {
   color: var(--cream-dim);
 }
 
-.fields input {
-  min-height: 48px;
-  padding: 0 14px;
-  border: 1px solid var(--cream-faint);
-  border-radius: 12px;
-  background: rgba(244, 233, 216, 0.04);
-  color: var(--cream);
-  font: inherit;
-  font-size: 1rem;
-  letter-spacing: normal;
+.fields--2 {
+  display: grid;
+  grid-template-columns: 1fr;
 }
 
-.fields input:focus-visible,
-.stepper button:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 1px;
+@media (min-width: 640px) {
+  .fields--2 {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
-.pay__btn {
-  width: 100%;
-  margin-top: 8px;
-  justify-content: center;
-}
-
-.pay__btn:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-.perks {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.85rem;
-  color: var(--cream-dim);
-}
-
-.perks li::before {
-  content: '✦';
-  margin-right: 10px;
-  color: var(--gold);
-  font-size: 0.7rem;
-}
-
-/* Regalo */
-.wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 100%;
-  margin-top: 8px;
-  padding: 18px;
-  border: 1px solid var(--cream-faint);
-  border-radius: 18px;
-  text-align: left;
-  transition: border-color 0.35s var(--ease-out);
-}
-
-.wrap--on {
-  border-color: var(--gold);
-}
-
-.wrap__head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.wrap__head img {
-  flex: none;
-  width: 72px;
-  height: 90px;
-  object-fit: cover;
-  border-radius: 40px 40px 10px 10px;
-  background: #efe3cf;
-}
-
-.wrap__title {
-  margin: 0 0 4px;
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 1.3rem;
-}
-
-.wrap__text {
-  margin: 0;
-  font-size: 0.88rem;
-  color: var(--cream-dim);
-}
-
-.wrap__text strong {
-  color: var(--gold);
-  font-weight: 600;
-}
-
-.switch {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  cursor: pointer;
-  font-size: 0.95rem;
-}
-
-.switch input {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  accent-color: var(--gold);
-}
-
-.fields--gift {
-  margin: 0;
+.span-2 {
+  grid-column: 1 / -1;
 }
 
 .pair {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 16px 14px;
 }
 
 .pair label {
   flex: 1 1 200px;
 }
 
+.fields input,
 .fields select,
 .fields textarea {
+  min-height: 50px;
   padding: 12px 14px;
-  border: 1px solid var(--cream-faint);
+  border: 1px solid rgba(244, 233, 216, 0.26);
   border-radius: 12px;
-  background: rgba(244, 233, 216, 0.04);
+  background: rgba(244, 233, 216, 0.05);
   color: var(--cream);
   font: inherit;
-  font-size: 1rem;
+  font-size: max(1rem, 1em);
   letter-spacing: normal;
+  transition: border-color 0.2s;
 }
 
-.fields select {
-  min-height: 48px;
+.fields input:hover,
+.fields select:hover,
+.fields textarea:hover {
+  border-color: rgba(244, 233, 216, 0.45);
 }
 
 .fields select option {
@@ -591,14 +973,16 @@ onBeforeUnmount(() => {
 
 .fields textarea {
   resize: vertical;
-  min-height: 120px;
 }
 
-.fields select:focus-visible,
-.fields textarea:focus-visible,
-.switch input:focus-visible {
+.fields :is(input, select, textarea):focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 1px;
+  border-color: transparent;
+}
+
+.fields :is(input, select, textarea):user-invalid {
+  border-color: #f2a48f;
 }
 
 .count {
@@ -607,11 +991,299 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 
-
 .error {
   margin: 0;
-  color: #f2a48f;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(242, 164, 143, 0.12);
+  color: #f6bfae;
   font-size: 0.9rem;
+}
+
+.co__nav:empty {
+  display: none;
+}
+
+.back {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cream-dim);
+  font: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+
+.back:hover {
+  color: var(--cream);
+}
+
+/* Resumen */
+.sum {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 16px var(--gutter) max(16px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--cream-faint);
+  background: color-mix(in srgb, var(--wine-950) 92%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.sum__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sum__title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.sum__toggle {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cream-dim);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.sum__detail {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 45svh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sum--open .sum__detail {
+  display: flex;
+}
+
+.sum__empty {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--cream-dim);
+}
+
+.sum__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sum__lines li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sum__lines img {
+  flex: none;
+  width: 26px;
+  height: 56px;
+  object-fit: contain;
+}
+
+.sum__name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font-size: 0.9rem;
+}
+
+.sum__name small {
+  font-size: 0.75rem;
+  color: var(--cream-dim);
+}
+
+.sum__lines strong,
+.sum__total strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.sum__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--cream-faint);
+  font-size: 0.85rem;
+}
+
+.sum__rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sum__rows dt {
+  color: var(--cream-dim);
+}
+
+.sum__rows dd {
+  margin: 0;
+}
+
+.gold {
+  color: var(--gold);
+}
+
+.sum__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sum__total span {
+  font-size: 0.95rem;
+}
+
+.sum__total small {
+  margin-left: 6px;
+  font-size: 0.72rem;
+  color: var(--cream-dim);
+}
+
+.sum__total strong {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 400;
+}
+
+.sum__btn {
+  width: 100%;
+  padding: 0 20px;
+}
+
+.sum__btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.sum__perks {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--cream-dim);
+}
+
+.sum__perks li::before {
+  content: '✦';
+  margin-right: 10px;
+  color: var(--gold);
+  font-size: 0.7rem;
+}
+
+@media (min-width: 960px) {
+  .co__grid {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 48px;
+  }
+
+  .co__main {
+    flex: 1;
+  }
+
+  .sum {
+    top: 24px;
+    bottom: auto;
+    flex: 0 0 360px;
+    margin: 0;
+    padding: 26px;
+    border: 1px solid var(--cream-faint);
+    border-radius: 24px;
+    background: linear-gradient(180deg, rgba(244, 233, 216, 0.06), rgba(244, 233, 216, 0.02));
+    backdrop-filter: none;
+  }
+
+  .sum__toggle {
+    display: none;
+  }
+
+  .sum__detail,
+  .sum__perks {
+    display: flex;
+  }
+
+  .sum__detail {
+    max-height: none;
+  }
+}
+
+/* ---------- Monto libre y respuesta ---------- */
+.pay {
+  display: grid;
+  place-items: center;
+  min-height: 70vh;
+  padding: clamp(40px, 8vh, 80px) 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 480px;
+  padding: clamp(28px, 5vw, 44px);
+  border: 1px solid var(--cream-faint);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(244, 233, 216, 0.05), transparent);
+  text-align: center;
+}
+
+.card .eyebrow {
+  margin: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(2rem, 7vw, 3.2rem);
+}
+
+.sub {
+  margin: 0;
+  color: var(--cream-dim);
+  text-wrap: balance;
+}
+
+.pay__btn {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.pay__btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
 }
 
 .facts {
@@ -647,9 +1319,36 @@ onBeforeUnmount(() => {
 }
 
 .bottom {
-  padding: 0 var(--gutter) 40px;
+  padding: 48px var(--gutter) 40px;
   text-align: center;
   font-size: 0.78rem;
   color: var(--cream-dim);
+}
+
+@media (max-width: 520px) {
+  .top__pp {
+    display: none;
+  }
+
+  .co__head nav {
+    width: 100%;
+  }
+
+  .steps {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .steps li {
+    flex: 1;
+  }
+
+  .steps__btn {
+    justify-content: center;
+    width: 100%;
+    padding: 0 8px 0 4px;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+  }
 }
 </style>
