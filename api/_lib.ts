@@ -29,10 +29,18 @@ export interface Pedido {
   total: number
   detalle: string
   cliente: { nombre?: string; telefono?: string; email?: string; direccion?: string; ciudad?: string }
+  regalo?: Regalo // carta escrita a mano (gratis)
   autorizacion?: string
   transaccion?: number
   tarjeta?: string
 }
+export interface Regalo {
+  para: string
+  de: string
+  motivo: string
+  mensaje: string
+}
+
 export const TX_ID = /^MD-\d{13}-[0-9a-f]{8}$/
 export const leerPedido = (id: string) => leer<Pedido>(`pedidos/${id}.json`)
 export const guardarPedido = (p: Pedido) => guardar(`pedidos/${p.id}.json`, p)

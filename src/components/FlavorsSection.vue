@@ -2,6 +2,8 @@
 import { onMounted, ref } from 'vue'
 import { FLAVORS } from '../data'
 
+defineEmits<{ receta: [id: string] }>()
+
 // Precio de la mini (el más bajo), lo edita Douglas en /admin
 const desde = ref<number | null>(null)
 onMounted(async () => {
@@ -43,6 +45,7 @@ const STAGGER = 140
           <p class="flavor__note">{{ f.note }}</p>
           <p v-if="desde" class="flavor__price">Desde ${{ desde.toFixed(2).replace('.', ',') }}</p>
           <a class="btn flavor__buy" :href="`/pagar?sabor=${f.id}`">Comprar</a>
+          <button class="flavor__recipe" type="button" @click="$emit('receta', f.id)">Ingredientes y receta</button>
         </div>
       </li>
     </ul>
@@ -195,6 +198,24 @@ const STAGGER = 140
   font-size: 0.8rem;
   letter-spacing: 0.12em;
   color: var(--gold);
+}
+
+.flavor__recipe {
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-color: var(--cream-faint);
+}
+
+.flavor__recipe:hover {
+  color: var(--cream);
+  text-decoration-color: currentColor;
 }
 
 .flavor__buy {

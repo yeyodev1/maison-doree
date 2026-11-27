@@ -70,7 +70,7 @@ function togglePause() {
 <style scoped>
 .hero {
   position: relative;
-  min-height: 100svh;
+  min-height: calc(100svh - var(--bar-h));
   display: flex;
   align-items: flex-end;
   overflow: hidden;

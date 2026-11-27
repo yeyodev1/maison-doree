@@ -9,6 +9,7 @@ interface Pedido {
   total: number
   detalle: string
   cliente: { nombre?: string; telefono?: string; email?: string; direccion?: string; ciudad?: string }
+  regalo?: { para: string; de: string; motivo: string; mensaje: string }
   autorizacion?: string
   tarjeta?: string
 }
@@ -159,6 +160,11 @@ onBeforeUnmount(() => {
               <a v-if="p.cliente.email" :href="`mailto:${p.cliente.email}`">{{ p.cliente.email }}</a>
             </p>
             <p v-if="p.cliente.direccion" class="order__client">{{ p.cliente.direccion }}<template v-if="p.cliente.ciudad">, {{ p.cliente.ciudad }}</template></p>
+            <div v-if="p.regalo" class="gift">
+              <p class="gift__head">Regalo · carta a mano · {{ p.regalo.motivo }}</p>
+              <p><strong>Para:</strong> {{ p.regalo.para }} · <strong>De:</strong> {{ p.regalo.de }}</p>
+              <p class="gift__msg">{{ p.regalo.mensaje }}</p>
+            </div>
             <p v-if="p.autorizacion" class="order__meta">Autorización {{ p.autorizacion }}<template v-if="p.tarjeta"> · {{ p.tarjeta }}</template></p>
           </li>
         </ul>
@@ -168,6 +174,31 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.gift {
+  margin: 8px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  font-size: 0.9rem;
+}
+
+.gift p {
+  margin: 0 0 4px;
+}
+
+.gift__head {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.gift__msg {
+  white-space: pre-wrap;
+  font-style: italic;
+}
+
 .top {
   display: flex;
   align-items: center;

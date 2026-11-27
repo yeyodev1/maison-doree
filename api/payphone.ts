@@ -1,9 +1,10 @@
 // PayPhone (botón de pago por redirección). El token vive solo aquí, en las variables de Vercel.
-// POST { items: [{ sabor, tam, cant }], cliente }  → { url }  compra de la tienda (el total sale de los precios guardados)
+// POST { items: [{ sabor, tam, cant }], cliente, regalo? }  → { url }  compra de la tienda (el total sale de los precios guardados)
+//   regalo = { para, de, motivo, mensaje }: carta escrita a mano, gratis
 // POST { monto, concepto, cliente }                → { url }  cobro de monto libre (/pagar?monto=)
 // GET ?id=&clientTransactionId=                    → estado del pago (confirma; PayPhone reversa si no se confirma en 5 min)
-import { FLAVORS } from '../src/data.js'
-import { SIZES, TX_ID, guardarPedido, json, leerPedido, leerPrecios, type Pedido, type SizeId } from './_lib.js'
+import { FLAVORS, MOTIVOS } from '../src/data.js'
+import { SIZES, TX_ID, guardarPedido, json, leerPedido, leerPrecios, type Pedido, type Regalo, type SizeId } from './_lib.js'
 
 const API = 'https://pay.payphonetodoesposible.com/api/button'
 const IVA = 0.15 // los precios de Maison Dorée incluyen IVA
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
 
   let cents: number
   let detalle: string
+  let regalo: Regalo | undefined
   if (Array.isArray(body.items)) {
     const precios = await leerPrecios()
     const lineas: string[] = []
@@ -53,6 +55,13 @@ export async function POST(request: Request) {
     if (!lineas.length) return json({ error: 'Agrega al menos una botella.' }, 400)
     if (!cliente.nombre || !cliente.telefono || !cliente.direccion) return json({ error: 'Completa nombre, teléfono (ej. 0991234567) y dirección de entrega.' }, 400)
     detalle = lineas.join(', ')
+    if (body.regalo) {
+      const r = body.regalo as Record<string, unknown>
+      regalo = { para: texto(r.para, 80), de: texto(r.de, 80), motivo: texto(r.motivo, 40), mensaje: texto(r.mensaje, 600) }
+      if (!regalo.para || !regalo.de || !regalo.mensaje || !(MOTIVOS as readonly string[]).includes(regalo.motivo))
+        return json({ error: 'Completa los datos de la carta: para quién, de parte de quién, el motivo y el mensaje.' }, 400)
+      detalle += ' · Regalo con carta'
+    }
   } else {
     cents = Math.round(Number(body.monto) * 100)
     detalle = texto(body.concepto, 100) || 'Pedido Maison Dorée'
@@ -85,7 +94,7 @@ export async function POST(request: Request) {
     console.error('PayPhone Prepare', res.status, data)
     return json({ error: data.message || 'No pudimos iniciar el pago. Intenta de nuevo.' }, 502)
   }
-  await guardarPedido({ id, fecha: new Date().toISOString(), estado: 'Pendiente', total: cents / 100, detalle, cliente })
+  await guardarPedido({ id, fecha: new Date().toISOString(), estado: 'Pendiente', total: cents / 100, detalle, cliente, ...(regalo && { regalo }) })
   return json({ url: data.payWithCard })
 }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { WHATSAPP } from './data'
+import { FLAVORS, NEW_FLAVORS, WHATSAPP } from './data'
 import AgeGate from './components/AgeGate.vue'
 import SiteHeader from './components/SiteHeader.vue'
 import HeroSection from './components/HeroSection.vue'
@@ -11,6 +11,10 @@ import WhereSection from './components/WhereSection.vue'
 import ContactSection from './components/ContactSection.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import FilmModal from './components/FilmModal.vue'
+import ShippingBar from './components/ShippingBar.vue'
+import GiftSection from './components/GiftSection.vue'
+import ReviewsSection from './components/ReviewsSection.vue'
+import FlavorSheet, { type SheetFlavor } from './components/FlavorSheet.vue'
 import DistribuidoresPage from './components/DistribuidoresPage.vue'
 import PagosPage from './components/PagosPage.vue'
 import AdminPage from './components/AdminPage.vue'
@@ -28,6 +32,15 @@ const film = ref<{ src: string; title: string } | null>(null)
 function play(src: string, title: string) {
   film.value = { src, title }
 }
+
+// Ficha de un sabor (ingredientes y receta)
+const sheet = ref<SheetFlavor | null>(null)
+function receta(id: string) {
+  const f = FLAVORS.find((x) => x.id === id)
+  const n = NEW_FLAVORS.find((x) => x.id === id)
+  if (f) sheet.value = { id, name: f.name, es: f.es, img: f.bottle, accent: f.accent, venta: true }
+  else if (n) sheet.value = { id, name: n.name, es: n.es, img: n.image, venta: false }
+}
 </script>
 
 <template>
@@ -40,13 +53,17 @@ function play(src: string, title: string) {
   <AdminPage v-else-if="path === '/admin'" />
 
   <template v-else>
+  <ShippingBar />
   <SiteHeader />
 
   <main>
     <HeroSection @play="play" />
-    <FlavorsSection />
+    <FlavorsSection @receta="receta" />
     <hr class="rule" />
-    <NewFlavorsSection />
+    <NewFlavorsSection @receta="receta" />
+    <hr class="rule" />
+    <GiftSection />
+    <ReviewsSection />
     <StorySection />
     <WhereSection />
     <hr class="rule" />
@@ -65,6 +82,7 @@ function play(src: string, title: string) {
     </svg>
   </a>
 
+  <FlavorSheet :flavor="sheet" @close="sheet = null" />
   <FilmModal :src="film?.src ?? null" :title="film?.title ?? ''" @close="film = null" />
 </template>
 

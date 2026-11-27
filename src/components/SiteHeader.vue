@@ -26,6 +26,7 @@ onBeforeUnmount(() => {
 
 const left = [
   { label: 'Producto', href: '#sabores' },
+  { label: 'Regalos', href: '#regalos' },
   { label: 'Historia', href: '#historia' },
 ]
 const right = [
@@ -80,7 +81,7 @@ const right = [
 <style scoped>
 .header {
   position: absolute;
-  inset: 0 0 auto 0;
+  inset: var(--bar-h) 0 auto 0;
   z-index: 20;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -216,14 +217,6 @@ const right = [
 .menu-enter-from,
 .menu-leave-to {
   opacity: 0;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
 }
 
 @media (max-width: 900px) {

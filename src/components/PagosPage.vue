@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { FLAVORS, WHATSAPP } from '../data'
+import { ENTREGA, ENVIO, FLAVORS, MOTIVOS, WHATSAPP } from '../data'
+import ShippingBar from './ShippingBar.vue'
 
 // /pagar: tienda (elige sabores y tamaños, paga con tarjeta por PayPhone)
 // /pagar?monto=42&concepto=Pedido%20Juan: cobro de monto libre
@@ -41,6 +42,9 @@ const total = computed(() => items.value.reduce((t, it) => t + (precios.value?.[
 const monto = ref<number | null>(Number(q.get('monto')) || null)
 const concepto = ref(q.get('concepto') ?? '')
 const cliente = reactive({ nombre: '', telefono: '', email: '', direccion: '', ciudad: '' })
+// Regalo: misma caja envuelta de siempre + carta escrita a mano, gratis
+const esRegalo = ref(q.has('regalo'))
+const regalo = reactive({ para: '', de: '', motivo: '', mensaje: '' })
 const enviando = ref(false)
 const error = ref('')
 
@@ -55,7 +59,7 @@ async function pagar() {
     const res = await fetch('/api/payphone', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(libre ? { monto: monto.value, concepto: concepto.value, cliente } : { items: items.value, cliente }),
+      body: JSON.stringify(libre ? { monto: monto.value, concepto: concepto.value, cliente } : { items: items.value, cliente, ...(esRegalo.value && { regalo }) }),
     })
     const data = await res.json()
     if (!res.ok || !data.url) throw new Error(data.error || 'No pudimos iniciar el pago.')
@@ -97,6 +101,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <ShippingBar v-if="!libre" />
   <header class="top">
     <a class="top__brand" href="/" aria-label="Maison Dorée, ir al inicio">
       <img src="/images/wordmark.png" alt="Maison Dorée" width="180" height="53" />
@@ -176,8 +181,47 @@ onBeforeUnmount(() => {
         </ul>
       </template>
 
+      <section v-if="!libre" class="wrap" :class="{ 'wrap--on': esRegalo }" aria-labelledby="regalo-title">
+        <div class="wrap__head">
+          <img src="/images/caja-regalo.jpg" alt="" width="1600" height="1986" />
+          <div>
+            <h2 id="regalo-title" class="wrap__title">¿Es un regalo?</h2>
+            <p class="wrap__text">Todas las botellas van envueltas en nuestro papel color vino con el cóndor. Si es un regalo, escribimos tu carta a mano. <strong>Gratis.</strong></p>
+          </div>
+        </div>
+        <label class="switch">
+          <input v-model="esRegalo" type="checkbox" />
+          <span>Sí, es un regalo: incluir carta escrita a mano</span>
+        </label>
+
+        <div v-if="esRegalo" class="fields fields--gift">
+          <div class="pair">
+            <label>
+              <span>Para (quién recibe)</span>
+              <input v-model="regalo.para" type="text" maxlength="80" required placeholder="Ej.: María" />
+            </label>
+            <label>
+              <span>De parte de</span>
+              <input v-model="regalo.de" type="text" maxlength="80" required placeholder="Ej.: Andrés" />
+            </label>
+          </div>
+          <label>
+            <span>Motivo</span>
+            <select v-model="regalo.motivo" required>
+              <option value="" disabled>Elige la ocasión</option>
+              <option v-for="m in MOTIVOS" :key="m">{{ m }}</option>
+            </select>
+          </label>
+          <label>
+            <span>¿Qué quieres que diga la carta?</span>
+            <textarea v-model="regalo.mensaje" rows="5" maxlength="600" required placeholder="Escribe tu dedicatoria o cuéntanos la idea y nosotros la escribimos a mano."></textarea>
+            <small class="count">{{ regalo.mensaje.length }}/600</small>
+          </label>
+        </div>
+      </section>
+
       <fieldset class="fields">
-        <legend>{{ libre ? 'Tus datos (opcional)' : 'Datos de entrega' }}</legend>
+        <legend>{{ libre ? 'Tus datos (opcional)' : esRegalo ? 'Tus datos y la dirección de quien recibe' : 'Datos de entrega' }}</legend>
         <label>
           <span>Nombre</span>
           <input v-model="cliente.nombre" type="text" maxlength="80" autocomplete="name" :required="!libre" />
@@ -192,7 +236,7 @@ onBeforeUnmount(() => {
         </label>
         <template v-if="!libre">
           <label>
-            <span>Dirección de entrega</span>
+            <span>{{ esRegalo ? 'Dirección de quien recibe el regalo' : 'Dirección de entrega' }}</span>
             <input v-model="cliente.direccion" type="text" maxlength="200" autocomplete="street-address" required />
           </label>
           <label>
@@ -209,7 +253,11 @@ onBeforeUnmount(() => {
         <template v-else-if="libre">{{ monto ? `Pagar ${money(monto)}` : 'Pagar' }}</template>
         <template v-else>{{ total ? `Pagar ${money(total)}` : 'Pagar' }}</template>
       </button>
-      <p v-if="!libre" class="note">Te escribimos por WhatsApp para coordinar la entrega.</p>
+      <ul v-if="!libre" class="perks">
+        <li>{{ ENVIO }}</li>
+        <li>{{ ENTREGA }}</li>
+        <li>Te escribimos por WhatsApp para coordinar la entrega</li>
+      </ul>
     </form>
   </main>
 
@@ -420,11 +468,145 @@ onBeforeUnmount(() => {
   cursor: progress;
 }
 
-.note {
+.perks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
   margin: 0;
-  font-size: 0.82rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
   color: var(--cream-dim);
 }
+
+.perks li::before {
+  content: '✦';
+  margin-right: 10px;
+  color: var(--gold);
+  font-size: 0.7rem;
+}
+
+/* Regalo */
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 18px;
+  border: 1px solid var(--cream-faint);
+  border-radius: 18px;
+  text-align: left;
+  transition: border-color 0.35s var(--ease-out);
+}
+
+.wrap--on {
+  border-color: var(--gold);
+}
+
+.wrap__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.wrap__head img {
+  flex: none;
+  width: 72px;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 40px 40px 10px 10px;
+  background: #efe3cf;
+}
+
+.wrap__title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.3rem;
+}
+
+.wrap__text {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--cream-dim);
+}
+
+.wrap__text strong {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.switch input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+
+.fields--gift {
+  margin: 0;
+}
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.pair label {
+  flex: 1 1 200px;
+}
+
+.fields select,
+.fields textarea {
+  padding: 12px 14px;
+  border: 1px solid var(--cream-faint);
+  border-radius: 12px;
+  background: rgba(244, 233, 216, 0.04);
+  color: var(--cream);
+  font: inherit;
+  font-size: 1rem;
+  letter-spacing: normal;
+}
+
+.fields select {
+  min-height: 48px;
+}
+
+.fields select option {
+  background: var(--wine-800);
+}
+
+.fields textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+.fields select:focus-visible,
+.fields textarea:focus-visible,
+.switch input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.count {
+  align-self: flex-end;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
 
 .error {
   margin: 0;

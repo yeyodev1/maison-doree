@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { NEW_FLAVORS } from '../data'
+
+defineEmits<{ receta: [id: string] }>()
 </script>
 
 <template>
@@ -22,6 +24,7 @@ import { NEW_FLAVORS } from '../data'
           <h3 class="display card__name">{{ f.name }}</h3>
           <p class="card__es">{{ f.es }}</p>
           <p class="card__note">{{ f.note }}</p>
+          <button class="card__recipe" type="button" @click="$emit('receta', f.id)">Ingredientes y receta</button>
         </div>
       </article>
     </div>
@@ -112,6 +115,25 @@ import { NEW_FLAVORS } from '../data'
   letter-spacing: 0.3em;
   text-transform: uppercase;
   font-size: 0.85rem;
+}
+
+.card__recipe {
+  margin-top: 14px;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-color: var(--cream-faint);
+}
+
+.card__recipe:hover {
+  color: var(--cream);
+  text-decoration-color: currentColor;
 }
 
 .card__note {

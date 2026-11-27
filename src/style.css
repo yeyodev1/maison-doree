@@ -17,6 +17,7 @@
   --font-sans: 'Montserrat', system-ui, sans-serif;
 
   --gutter: clamp(20px, 5vw, 72px);
+  --bar-h: 34px; /* cinta de envío gratis */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   color-scheme: dark;
@@ -73,6 +74,15 @@ button {
 ::selection {
   background: var(--cream);
   color: var(--wine-800);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .eyebrow {
