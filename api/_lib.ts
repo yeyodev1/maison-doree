@@ -1,6 +1,6 @@
 // Compartido por las funciones de /api (el "_" hace que Vercel no lo publique como ruta)
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { get, list, put } from '@vercel/blob'
+import { del, get, list, put } from '@vercel/blob'
 
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } })
@@ -10,6 +10,8 @@ export const SIZES = { '750': '750 ml', '375': '375 ml', '160': '160 ml' } as co
 export type SizeId = keyof typeof SIZES
 export type Precios = Record<SizeId, number>
 const PRECIO_BASE: Precios = { '750': 20, '375': 10, '160': 5 }
+// Precio mayorista para distribuidores (Douglas, 10/10/2026), también editable en /admin
+const MAYORISTA_BASE: Precios = { '750': 14, '375': 7, '160': 3.5 }
 
 async function leer<T>(pathname: string): Promise<T | null> {
   const r = await get(pathname, { access: 'private', useCache: false })
@@ -20,6 +22,27 @@ export const guardar = (pathname: string, data: unknown) =>
   put(pathname, JSON.stringify(data), { access: 'private', allowOverwrite: true, contentType: 'application/json' })
 
 export const leerPrecios = async (): Promise<Precios> => ({ ...PRECIO_BASE, ...(await leer<Partial<Precios>>('config/precios.json')) })
+export const leerMayorista = async (): Promise<Precios> => ({ ...MAYORISTA_BASE, ...(await leer<Partial<Precios>>('config/mayorista.json')) })
+
+// Archivos privados (audios y fotos de reseñas): se sirven por /api/media
+export const leerArchivo = (pathname: string) => get(pathname, { access: 'private', useCache: false })
+export const subirArchivo = (pathname: string, file: Blob) =>
+  put(pathname, file, { access: 'private', allowOverwrite: true, contentType: file.type || undefined })
+export const borrarArchivo = (pathname?: string) => (pathname ? del(pathname).catch(() => {}) : Promise.resolve())
+
+// Reseñas de clientes: una lista ordenada en config/resenas.json
+export interface Resena {
+  id: string
+  nombre: string
+  instagram?: string
+  sabor?: string
+  texto: string
+  audio?: string // pathname del blob
+  foto?: string
+  visible: boolean
+}
+export const leerResenas = async () => (await leer<Resena[]>('config/resenas.json')) ?? []
+export const guardarResenas = (r: Resena[]) => guardar('config/resenas.json', r)
 
 // Pedidos: un archivo por transacción, así dos compras a la vez no se pisan
 export interface Pedido {
@@ -30,10 +53,15 @@ export interface Pedido {
   detalle: string
   cliente: { nombre?: string; telefono?: string; email?: string; direccion?: string; ciudad?: string }
   regalo?: Regalo // carta escrita a mano (gratis)
+  entrega?: Entrega
+  guia?: string // número de guía de Servientrega
   autorizacion?: string
   transaccion?: number
   tarjeta?: string
 }
+export const ENTREGAS = ['Por preparar', 'Carta lista', 'Enviado', 'Entregado'] as const
+export type Entrega = (typeof ENTREGAS)[number]
+
 export interface Regalo {
   para: string
   de: string

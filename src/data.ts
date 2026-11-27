@@ -195,19 +195,18 @@ export const FICHAS: Record<string, Ficha> = {
   },
 }
 
-// Reseñas reales de clientes (con permiso). Douglas manda texto, audio y el Instagram de cada uno.
-// Audio: subir el archivo a public/audio/ y poner su ruta en `audio`. Foto opcional en public/images/resenas/.
+// Reseñas de clientes: se cargan desde /admin (api/resenas.ts). Audio y foto llegan como URL.
 export interface Resena {
+  id?: string
   nombre: string
   instagram?: string // sin @
   foto?: string
   sabor?: string // id del sabor favorito
   texto: string
   audio?: string
+  visible?: boolean
   ejemplo?: boolean
 }
-
-export const RESENAS: Resena[] = []
 
 // Solo se ven con ?resenas=demo, para que Douglas vea cómo quedará la sección antes de tener las reales
 export const RESENAS_DEMO: Resena[] = [

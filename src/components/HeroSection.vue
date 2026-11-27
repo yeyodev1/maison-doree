@@ -1,34 +1,20 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-
+// Portada con foto fija (Douglas pidió quitar el video de fondo); el film sigue disponible con «Ver el film»
 const emit = defineEmits<{ play: [src: string, title: string] }>()
-
-const video = ref<HTMLVideoElement>()
-const paused = ref(false)
-
-function togglePause() {
-  const v = video.value
-  if (!v) return
-  if (v.paused) v.play()
-  else v.pause()
-  paused.value = v.paused
-}
 </script>
 
 <template>
   <section id="top" class="hero">
-    <video
-      ref="video"
-      class="hero__video"
-      src="/video/hero-loop.mp4"
-      poster="/video/hero-poster.jpg"
-      autoplay
-      muted
-      loop
-      playsinline
-      preload="auto"
-      aria-hidden="true"
-    ></video>
+    <img
+      class="hero__img"
+      src="/images/hero-2400.jpg"
+      srcset="/images/hero-1280.jpg 1280w, /images/hero-2400.jpg 2400w"
+      sizes="(max-width: 700px) 250vw, 100vw"
+      alt="Licor crema Maison Dorée cayendo espeso sobre hielo en una copa"
+      width="2400"
+      height="1339"
+      fetchpriority="high"
+    />
     <div class="hero__shade" aria-hidden="true"></div>
 
     <div class="hero__content">
@@ -52,15 +38,6 @@ function togglePause() {
       </div>
     </div>
 
-    <button class="hero__pause" type="button" :aria-label="paused ? 'Reproducir fondo' : 'Pausar fondo'" @click="togglePause">
-      <svg v-if="!paused" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-        <path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor" />
-      </svg>
-      <svg v-else viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-        <path d="M8 5v14l11-7z" fill="currentColor" />
-      </svg>
-    </button>
-
     <a class="hero__scroll" href="#sabores" aria-label="Bajar a los sabores">
       <span></span>
     </a>
@@ -80,20 +57,22 @@ function togglePause() {
   isolation: isolate;
 }
 
-.hero__video {
+.hero__img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* En móvil queda la copa con el vertido */
+  object-position: 62% 50%;
 }
 
 .hero__shade {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(28, 3, 2, 0.45) 0%, transparent 16%),
-    linear-gradient(90deg, rgba(28, 3, 2, 0.5) 0%, transparent 45%);
+    linear-gradient(180deg, rgba(28, 3, 2, 0.5) 0%, transparent 18%),
+    linear-gradient(90deg, rgba(28, 3, 2, 0.82) 0%, rgba(28, 3, 2, 0.55) 38%, transparent 68%);
 }
 
 .hero__content {
@@ -185,20 +164,6 @@ function togglePause() {
   }
 }
 
-.hero__pause {
-  position: absolute;
-  z-index: 2;
-  left: var(--gutter);
-  bottom: 32px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid var(--cream-faint);
-  background: rgba(28, 3, 2, 0.35);
-  backdrop-filter: blur(6px);
-}
 
 .hero__scroll {
   position: absolute;

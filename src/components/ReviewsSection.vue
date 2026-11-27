@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { RESENAS, RESENAS_DEMO } from '../data'
+import { computed, onMounted, ref } from 'vue'
+import { RESENAS_DEMO, type Resena } from '../data'
 import AppDialog from './AppDialog.vue'
 import ReviewCard from './ReviewCard.vue'
 
-// Hasta que lleguen las reales, la sección solo se ve con ?resenas=demo (con tarjetas marcadas como ejemplo)
-const lista = RESENAS.length ? RESENAS : new URLSearchParams(location.search).get('resenas') === 'demo' ? RESENAS_DEMO : []
+// Las reseñas se cargan desde /admin. Sin ninguna visible, la sección no aparece
+// (con ?resenas=demo se ven tarjetas de ejemplo, marcadas como tal)
+const reales = ref<Resena[]>([])
+const demo = new URLSearchParams(location.search).get('resenas') === 'demo'
+onMounted(async () => {
+  reales.value = await fetch('/api/resenas').then((r) => (r.ok ? r.json() : [])).catch(() => [])
+})
+const lista = computed(() => (reales.value.length ? reales.value : demo ? RESENAS_DEMO : []))
 const todas = ref(false)
-const conAudio = lista.filter((r) => r.audio).length
+const conAudio = computed(() => lista.value.filter((r) => r.audio).length)
 </script>
 
 <template>
@@ -19,7 +25,7 @@ const conAudio = lista.filter((r) => r.audio).length
     </header>
 
     <ul class="reviews__list">
-      <li v-for="(r, i) in lista.slice(0, 3)" :key="i" v-reveal :style="{ '--reveal-delay': `${150 + i * 120}ms` }">
+      <li v-for="(r, i) in lista.slice(0, 3)" :key="r.id ?? i" v-reveal :style="{ '--reveal-delay': `${150 + i * 120}ms` }">
         <ReviewCard :r="r" />
       </li>
     </ul>
@@ -32,7 +38,7 @@ const conAudio = lista.filter((r) => r.audio).length
       <div class="all">
         <h1 class="display all__title">Lo que dicen nuestros clientes</h1>
         <ul class="all__list">
-          <li v-for="(r, i) in lista" :key="i"><ReviewCard :r="r" /></li>
+          <li v-for="(r, i) in lista" :key="r.id ?? i"><ReviewCard :r="r" /></li>
         </ul>
       </div>
     </AppDialog>
