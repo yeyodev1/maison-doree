@@ -11,7 +11,8 @@ export type SizeId = keyof typeof SIZES
 export type Precios = Record<SizeId, number>
 const PRECIO_BASE: Precios = { '750': 25, '375': 10, '160': 5 }
 // Precio mayorista para distribuidores (Douglas, 10/10/2026), también editable en /admin
-const MAYORISTA_BASE: Precios = { '750': 14, '375': 7, '160': 3.5 }
+// Distribuidores: precio por CAJA (12 × 750, 24 × 375, 48 × 160 ml)
+const MAYORISTA_BASE: Precios = { '750': 180, '375': 180, '160': 180 }
 
 async function leer<T>(pathname: string): Promise<T | null> {
   const r = await get(pathname, { access: 'private', useCache: false })

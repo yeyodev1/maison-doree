@@ -83,6 +83,9 @@ export const NEW_FLAVORS = [
 export const ENVIO = 'Envío gratis a todo el Ecuador'
 export const ENTREGA = 'Entrega en 24 a 72 horas por Servientrega'
 
+// Botellas por caja para distribuidores (todas las cajas tienen el mismo precio, se edita en /admin)
+export const CAJA = { '750': 12, '375': 24, '160': 48 } as const
+
 export const MOTIVOS = [
   'Cumpleaños', 'Aniversario', 'Graduación', 'San Valentín', 'Navidad', 'Año nuevo', 'Día de la madre', 'Día del padre',
   'Boda', 'Bebé en camino', 'Agradecimiento', 'Empresarial', 'Disculpas', 'Halloween', 'Solo porque sí', 'Otro',

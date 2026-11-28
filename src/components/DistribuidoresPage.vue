@@ -1,27 +1,25 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { FLAVORS, WHATSAPP } from '../data'
+import { computed, onBeforeUnmount, onMounted, reactive } from 'vue'
+import { CAJA, WHATSAPP } from '../data'
 
-// Vista privada para distribuidores: solo se llega por el link /distribuidores (no está en el menú)
-// Precios iguales para cualquier sabor. Mayorista y PVP se editan en /admin › Precios
-// (estos son los de Douglas del 10/10/2026, por si la API no responde)
+// Vista para distribuidores (/distribuidores). Douglas, 28 nov 2026: al por mayor se vende por caja,
+// mínimo una caja. Caja de 12 × 750 ml, de 24 × 375 ml y de 48 × 160 ml; todas a $180.
+// Precio por caja y PVP por botella se editan en /admin › Precios (estos valores son por si la API no responde)
 type SizeId = '750' | '375' | '160'
-const mayorista = reactive<Record<SizeId, number>>({ '750': 14, '375': 7, '160': 3.5 })
+const mayorista = reactive<Record<SizeId, number>>({ '750': 180, '375': 180, '160': 180 })
 const pvp = reactive<Record<SizeId, number>>({ '750': 25, '375': 10, '160': 5 })
+// alto: la caja de 750 es la alta; las de botellas pequeñas son la mitad de alto y más anchas
 const BASE = [
-  { id: '750', ml: '750 ml', label: 'Botella', iva: true, h: 300 },
-  { id: '375', ml: '375 ml', label: 'Media', iva: true, h: 212 },
-  { id: '160', ml: '160 ml', label: 'Mini', iva: true, h: 190 },
+  { id: '750', ml: '750 ml', label: 'Botella grande', unidades: CAJA['750'], w: 220, h: 190 },
+  { id: '375', ml: '375 ml', label: 'Media', unidades: CAJA['375'], w: 250, h: 95 },
+  { id: '160', ml: '160 ml', label: 'Mini', unidades: CAJA['160'], w: 250, h: 95 },
 ] as const
-const SIZES = computed(() => BASE.map((s) => ({ ...s, mayorista: mayorista[s.id], pvp: pvp[s.id] })))
-
-const flavorId = ref(FLAVORS[0].id)
-const flavor = computed(() => FLAVORS.find((f) => f.id === flavorId.value) ?? FLAVORS[0])
-
-function image(id: SizeId) {
-  const f = flavor.value
-  return id === '750' ? f.bottle : id === '375' ? f.ticket : f.mini
-}
+const SIZES = computed(() =>
+  BASE.map((s) => {
+    const venta = s.unidades * pvp[s.id]
+    return { ...s, caja: mayorista[s.id], unidad: mayorista[s.id] / s.unidades, pvp: pvp[s.id], venta, ganancia: venta - mayorista[s.id] }
+  }),
+)
 
 const money = (n: number) => `$${n.toFixed(2).replace('.', ',')}`
 
@@ -44,14 +42,16 @@ const totals = computed(() => {
   for (const s of SIZES.value) {
     const n = qty[s.id] || 0
     units += n
-    cost += n * s.mayorista
-    sale += n * s.pvp
+    cost += n * s.caja
+    sale += n * s.venta
   }
   return { units, cost, sale, profit: sale - cost }
 })
 
 const order = computed(() => {
-  const lines = SIZES.value.filter((s) => qty[s.id] > 0).map((s) => `• ${qty[s.id]} × ${s.ml} (${money(s.mayorista)} c/u)`)
+  const lines = SIZES.value
+    .filter((s) => qty[s.id] > 0)
+    .map((s) => `• ${qty[s.id]} ${qty[s.id] === 1 ? 'caja' : 'cajas'} de ${s.unidades} × ${s.ml} (${money(s.caja)} c/caja)`)
   const text = lines.length
     ? `Hola Maison Dorée, soy distribuidor y quiero hacer un pedido:\n${lines.join('\n')}\nTotal mayorista: ${money(totals.value.cost)}\nSabores: `
     : 'Hola Maison Dorée, soy distribuidor y quiero información para hacer un pedido.'
@@ -91,63 +91,43 @@ onBeforeUnmount(() => {
       <p v-reveal class="eyebrow">Distribuidores</p>
       <h1 id="prov-title" v-reveal:120 class="display intro__title">Lista de precios</h1>
       <p v-reveal:220 class="intro__sub">
-        Precio mayorista y precio de venta sugerido. <strong>Cualquier sabor tiene el mismo precio.</strong>
+        Al por mayor vendemos por caja. <strong>Pedido mínimo: una caja de {{ money(SIZES[0].caja) }}.</strong> Cualquier sabor tiene el mismo precio.
       </p>
     </section>
 
-    <div v-reveal:280 class="chips" role="radiogroup" aria-label="Ver botellas del sabor">
-      <button
-        v-for="f in FLAVORS"
-        :key="f.id"
-        type="button"
-        role="radio"
-        class="chip"
-        :aria-checked="f.id === flavorId"
-        :style="{ '--accent': f.accent }"
-        @click="flavorId = f.id"
-      >
-        <span class="chip__dot" aria-hidden="true"></span>{{ f.name }}
-      </button>
-    </div>
-
     <ul class="sizes">
-      <li
-        v-for="(s, i) in SIZES"
-        :key="s.id"
-        v-reveal
-        class="size"
-        :style="{ '--accent': flavor.accent, '--reveal-delay': `${300 + i * 120}ms` }"
-      >
+      <li v-for="(s, i) in SIZES" :key="s.id" v-reveal class="size" :style="{ '--reveal-delay': `${300 + i * 120}ms` }">
         <div class="size__stage">
-          <span class="size__glow" aria-hidden="true"></span>
-          <img
-            :key="flavor.id"
-            class="size__img"
-            :src="image(s.id)"
-            :alt="`${flavor.name} ${s.ml}`"
-            :style="{ '--h': `${s.h}px` }"
-          />
+          <!-- Caja de cartón en el vino de la marca con el cóndor -->
+          <div class="box" :style="{ '--w': `${s.w}px`, '--h': `${s.h}px` }" role="img" :aria-label="`Caja de ${s.unidades} botellas de ${s.ml}`">
+            <span class="box__top" aria-hidden="true"></span>
+            <span class="box__side" aria-hidden="true"></span>
+            <span class="box__front" aria-hidden="true">
+              <span class="box__logo"></span>
+            </span>
+            <span class="box__count" aria-hidden="true">× {{ s.unidades }}</span>
+          </div>
         </div>
 
         <div class="size__body">
-          <p class="size__ml">{{ s.ml }} <span>· {{ s.label }}</span></p>
+          <p class="size__ml">Caja de {{ s.unidades }} <span>· {{ s.ml }} · {{ s.label }}</span></p>
 
           <div class="price">
-            <span class="price__tag">Precio mayorista</span>
-            <span class="price__value">{{ money(s.mayorista) }}</span>
-            <span class="price__note">{{ s.iva ? 'Incluye IVA' : 'Por unidad' }}</span>
+            <span class="price__tag">Precio por caja</span>
+            <span class="price__value">{{ money(s.caja) }}</span>
+            <span class="price__note">Incluye IVA · sale a {{ money(s.unidad) }} por botella</span>
           </div>
 
           <dl class="size__facts">
             <div>
-              <dt>PVP sugerido</dt>
-              <dd>{{ money(s.pvp) }}</dd>
+              <dt>Vendes la caja en</dt>
+              <dd>{{ money(s.venta) }} <small>a {{ money(s.pvp) }} c/u</small></dd>
             </div>
             <div>
               <dt>Tu ganancia</dt>
               <dd>
-                {{ money(s.pvp - s.mayorista) }}
-                <small>{{ Math.round(((s.pvp - s.mayorista) / s.pvp) * 100) }}%</small>
+                {{ money(s.ganancia) }}
+                <small v-if="s.venta">{{ Math.round((s.ganancia / s.venta) * 100) }}%</small>
               </dd>
             </div>
           </dl>
@@ -164,11 +144,11 @@ onBeforeUnmount(() => {
       <div class="calc__rows">
         <div v-for="s in SIZES" :key="s.id" class="row">
           <label class="row__label" :for="`q-${s.id}`">
-            {{ s.ml }}
-            <span>{{ money(s.mayorista) }} c/u</span>
+            Cajas de {{ s.unidades }} × {{ s.ml }}
+            <span>{{ money(s.caja) }} c/caja</span>
           </label>
           <div class="stepper">
-            <button type="button" :aria-label="`Quitar una de ${s.ml}`" @click="step(s.id, -1)">−</button>
+            <button type="button" :aria-label="`Quitar una caja de ${s.ml}`" @click="step(s.id, -1)">−</button>
             <input
               :id="`q-${s.id}`"
               v-model.number="qty[s.id]"
@@ -178,9 +158,9 @@ onBeforeUnmount(() => {
               max="999"
               @blur="clean(s.id)"
             />
-            <button type="button" :aria-label="`Agregar una de ${s.ml}`" @click="step(s.id, 1)">+</button>
+            <button type="button" :aria-label="`Agregar una caja de ${s.ml}`" @click="step(s.id, 1)">+</button>
           </div>
-          <span class="row__sub">{{ money((qty[s.id] || 0) * s.mayorista) }}</span>
+          <span class="row__sub">{{ money((qty[s.id] || 0) * s.caja) }}</span>
         </div>
       </div>
 
@@ -300,46 +280,6 @@ onBeforeUnmount(() => {
 }
 
 /* Selector de sabor (solo cambia la foto) */
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin: 36px auto clamp(40px, 6vh, 64px);
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--cream-faint);
-  border-radius: 999px;
-  background: transparent;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  color: var(--cream-dim);
-  transition:
-    border-color 0.3s,
-    color 0.3s,
-    background-color 0.3s;
-}
-
-.chip__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.chip[aria-checked='true'] {
-  border-color: var(--cream);
-  color: var(--cream);
-  background: rgba(42, 6, 4, 0.04);
-}
-
-/* Tarjetas por presentación */
 .sizes {
   display: grid;
   grid-template-columns: 1fr;
@@ -351,50 +291,128 @@ onBeforeUnmount(() => {
 
 .size {
   display: grid;
-  grid-template-columns: 110px 1fr;
-  align-items: center;
+  grid-template-columns: 1fr;
+  align-items: start;
   gap: 18px;
-  padding: 20px;
+  padding: 24px 20px;
+  text-align: center;
   border: 1px solid var(--cream-faint);
   border-radius: 20px;
   background: linear-gradient(180deg, rgba(42, 6, 4, 0.03), transparent);
 }
 
 .size__stage {
-  position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  height: 170px;
+  height: 230px;
+  padding-bottom: 18px;
 }
 
-.size__glow {
-  position: absolute;
-  inset: 10% 0 0;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 40%, transparent), transparent);
-  filter: blur(22px);
-  transition: background 0.5s;
-}
-
-.size__img {
+/* Caja en 3D simple: frente, tapa y costado en el vino de la marca */
+.box {
+  --d: 34px; /* profundidad visible */
   position: relative;
-  width: auto;
-  height: calc(var(--h) * 0.55);
-  filter: drop-shadow(0 16px 22px rgba(42, 6, 4, 0.22));
-  animation: in 0.6s var(--ease-out);
+  width: var(--w);
+  height: var(--h);
+  margin-right: var(--d);
+  filter: drop-shadow(0 22px 22px rgba(42, 6, 4, 0.28));
+  transition: translate 0.6s var(--ease-out);
 }
 
-@keyframes in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
+.box__front {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06), transparent 40%),
+    linear-gradient(180deg, #6a1812, #4a0c08);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+
+/* Cinta de embalaje que baja por el centro de la tapa */
+.box__front::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 18%;
+  height: 14%;
+  translate: -50% 0;
+  background: rgba(244, 233, 216, 0.12);
+}
+
+.box__top {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  width: 100%;
+  height: var(--d);
+  background: linear-gradient(180deg, #8a2a20, #742018);
+  transform-origin: 0 100%;
+  transform: skewX(-45deg);
+  translate: calc(var(--d) * 0) 0;
+  border-radius: 4px 4px 0 0;
+}
+
+.box__top::after {
+  content: '';
+  position: absolute;
+  inset: 0 41%;
+  background: rgba(244, 233, 216, 0.14);
+}
+
+.box__side {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: var(--d);
+  height: 100%;
+  background: linear-gradient(90deg, #3e0906, #2c0604);
+  transform-origin: 0 0;
+  transform: skewY(-45deg);
+}
+
+.box__logo {
+  width: min(46%, calc(var(--h) * 0.62));
+  aspect-ratio: 295 / 370;
+  background: #f4e9d8;
+  -webkit-mask: url('/images/logo.png') center / contain no-repeat;
+  mask: url('/images/logo.png') center / contain no-repeat;
+  opacity: 0.95;
+}
+
+.box__count {
+  position: absolute;
+  right: -10px;
+  bottom: -12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #fdfaf4;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 6px 14px rgba(42, 6, 4, 0.2);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .size:hover .box {
+    translate: 0 -8px;
   }
 }
 
 .size__body {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 14px;
+}
+
+.size__facts {
+  width: 100%;
 }
 
 .size__ml {
@@ -609,16 +627,7 @@ onBeforeUnmount(() => {
   }
 
   .size {
-    grid-template-columns: 150px 1fr;
     padding: 28px;
-  }
-
-  .size__stage {
-    height: 220px;
-  }
-
-  .size__img {
-    height: calc(var(--h) * 0.72);
   }
 }
 
@@ -630,26 +639,11 @@ onBeforeUnmount(() => {
   }
 
   .size {
-    grid-template-columns: 1fr;
-    align-items: start;
     gap: 24px;
-    text-align: center;
   }
 
   .size__stage {
-    height: 320px;
-  }
-
-  .size__img {
-    height: var(--h);
-  }
-
-  .size__body {
-    align-items: center;
-  }
-
-  .size__facts {
-    width: 100%;
+    height: 270px;
   }
 }
 
@@ -667,12 +661,23 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .size__img {
-    animation: none;
-  }
-
   .size:hover {
     transform: none;
   }
+}
+
+/* Cajas: subtítulo y precio unitario en su propia línea */
+.size__ml span {
+  display: block;
+  margin-top: 8px;
+}
+
+.size__facts dd small {
+  display: block;
+  margin: 2px 0 0;
+}
+
+.intro {
+  margin-bottom: 24px;
 }
 </style>
