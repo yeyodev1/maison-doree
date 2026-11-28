@@ -1,19 +1,22 @@
-// PayPhone (botón de pago por redirección). El token vive solo aquí, en las variables de Vercel.
-// POST { items: [{ sabor, tam, cant }], cliente, regalo? }  → { url }  compra de la tienda (el total sale de los precios guardados)
+// PayPhone, Cajita de Pagos (https://docs.payphone.app/cajita-de-pagos): el cliente paga dentro de /pagar, sin salir de la web.
+// POST { items: [{ sabor, tam, cant }], cliente, regalo? }  → { cajita }  compra de la tienda (el total sale de los precios guardados)
 //   regalo = { para, de, mensaje }: carta escrita a mano, gratis (ya no se pide el motivo)
-// POST { monto, concepto, cliente }                → { url }  cobro de monto libre (/pagar?monto=)
+// POST { monto, concepto, cliente }                → { cajita }  cobro de monto libre (/pagar?monto=)
+//   cajita = parámetros de new PPaymentButtonBox(...). Incluye el token: la Cajita lo usa en el navegador por diseño y
+//   PayPhone solo la abre en el "Dominio Web" registrado en su app de Developer.
 // GET ?id=&clientTransactionId=                    → estado del pago (confirma; PayPhone reversa si no se confirma en 5 min)
+//   PayPhone vuelve a la "URL de Respuesta" de su app (debe ser <dominio>/pay-response).
 import { FLAVORS } from '../src/data.js'
 import { SIZES, TX_ID, guardarPedido, json, leerPedido, leerPrecios, type Pedido, type Regalo, type SizeId } from './_lib.js'
 
-const API = 'https://pay.payphonetodoesposible.com/api/button'
+const CONFIRM = 'https://paymentbox.payphonetodoesposible.com/api/confirm'
 const IVA = 0.15 // los precios de Maison Dorée incluyen IVA
 
 function auth() {
   const token = process.env.PAYPHONE_TOKEN
   const storeId = process.env.PAYPHONE_STORE_ID
   if (!token || !storeId) throw new Error('Faltan PAYPHONE_TOKEN / PAYPHONE_STORE_ID')
-  return { storeId, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } }
+  return { token, storeId, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } }
 }
 
 const texto = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max)
@@ -69,34 +72,26 @@ export async function POST(request: Request) {
   }
   if (!Number.isFinite(cents) || cents < 100 || cents > 1_000_000) return json({ error: 'El monto debe estar entre $1 y $10.000.' }, 400)
 
-  const { storeId, headers } = auth()
+  const { token, storeId } = auth()
   const base = Math.round(cents / (1 + IVA))
-  const origin = new URL(request.url).origin
   const id = `MD-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`
-  const res = await fetch(`${API}/Prepare`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
+  await guardarPedido({ id, fecha: new Date().toISOString(), estado: 'Pendiente', total: cents / 100, detalle, cliente, ...(regalo && { regalo }) })
+  return json({
+    cajita: {
+      token,
+      storeId,
+      clientTransactionId: id,
       amount: cents,
       amountWithTax: base,
       tax: cents - base,
       currency: 'USD',
-      storeId,
       reference: detalle.slice(0, 100),
-      clientTransactionId: id,
-      responseUrl: `${origin}/pay-response`,
-      cancellationUrl: `${origin}/pay-response`,
+      lang: 'es',
+      timeZone: -5,
       ...(cliente.email && { email: cliente.email }),
       ...(cliente.telefono && { phoneNumber: cliente.telefono }),
-    }),
+    },
   })
-  const data = (await res.json().catch(() => ({}))) as { payWithCard?: string; message?: string }
-  if (!res.ok || !data.payWithCard) {
-    console.error('PayPhone Prepare', res.status, data)
-    return json({ error: data.message || 'No pudimos iniciar el pago. Intenta de nuevo.' }, 502)
-  }
-  await guardarPedido({ id, fecha: new Date().toISOString(), estado: 'Pendiente', total: cents / 100, detalle, cliente, ...(regalo && { regalo }) })
-  return json({ url: data.payWithCard })
 }
 
 export async function GET(request: Request) {
@@ -105,7 +100,7 @@ export async function GET(request: Request) {
   const clientTxId = q.get('clientTransactionId') ?? ''
   if (!Number.isInteger(id) || id <= 0 || !TX_ID.test(clientTxId)) return json({ status: 'Canceled' })
 
-  const res = await fetch(`${API}/V2/Confirm`, { method: 'POST', headers: auth().headers, body: JSON.stringify({ id, clientTxId }) })
+  const res = await fetch(CONFIRM, { method: 'POST', headers: auth().headers, body: JSON.stringify({ id, clientTxId }) })
   const d = (await res.json().catch(() => ({}))) as Record<string, unknown>
   if (!res.ok) {
     console.error('PayPhone Confirm', res.status, d)

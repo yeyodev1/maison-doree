@@ -56,13 +56,13 @@ const enviando = ref(false)
 const error = ref('')
 
 // Pasos: solo se dibuja el paso actual, así la validación nativa revisa solo sus campos
-const PASOS = ['Botellas', 'Regalo', 'Entrega'] as const
+const PASOS = ['Botellas', 'Regalo', 'Entrega', 'Pago'] as const
 const paso = ref(1)
 const tituloPaso = ref<HTMLElement | null>(null)
 const verPedido = ref(false)
 // Dirección del cambio de paso, para que la animación se deslice hacia adelante o hacia atrás
 const dir = ref<'fwd' | 'back'>('fwd')
-const accion = computed(() => (paso.value === 1 ? 'Continuar al regalo' : paso.value === 2 ? 'Continuar a la entrega' : total.value ? `Pagar ${money(total.value)}` : 'Pagar'))
+const accion = computed(() => (paso.value === 1 ? 'Continuar al regalo' : paso.value === 2 ? 'Continuar a la entrega' : total.value ? `Ir a pagar ${money(total.value)}` : 'Ir a pagar'))
 
 function ir(n: number) {
   error.value = ''
@@ -73,7 +73,36 @@ function ir(n: number) {
   return nextTick()
 }
 // El paso nuevo entra cuando termina de salir el anterior: ahí recién existe su título
-const enfocar = () => tituloPaso.value?.focus({ preventScroll: true })
+const enfocar = () => {
+  tituloPaso.value?.focus({ preventScroll: true })
+  if (paso.value === 4) pintarCajita()
+}
+
+// Cajita de Pagos de PayPhone: el formulario de tarjeta se dibuja aquí mismo, sin salir de la web
+const PP = 'https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box'
+type Cajita = Record<string, unknown>
+const cajita = ref<Cajita | null>(null)
+let cargaCajita: Promise<void> | null = null
+function cargarCajita() {
+  cargaCajita ??= new Promise<void>((ok, mal) => {
+    document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `${PP}.css` }))
+    const js = Object.assign(document.createElement('script'), { type: 'module', src: `${PP}.js` })
+    js.onload = () => ok()
+    js.onerror = () => {
+      cargaCajita = null
+      mal(new Error('No pudimos cargar el formulario de pago. Revisa tu conexión e intenta de nuevo.'))
+    }
+    document.head.append(js)
+  })
+  return cargaCajita
+}
+function pintarCajita() {
+  const caja = document.getElementById('pp-button')
+  const PPaymentButtonBox = (window as unknown as { PPaymentButtonBox?: new (c: Cajita) => { render: (id: string) => void } }).PPaymentButtonBox
+  if (!caja || !cajita.value || !PPaymentButtonBox) return
+  caja.replaceChildren()
+  new PPaymentButtonBox(cajita.value).render('pp-button')
+}
 
 function siguiente() {
   if (!items.value.length) {
@@ -98,10 +127,16 @@ async function pagar() {
       body: JSON.stringify(libre ? { monto: monto.value, concepto: concepto.value, cliente } : { items: items.value, cliente, ...(esRegalo.value && { regalo }) }),
     })
     const data = await res.json()
-    if (!res.ok || !data.url) throw new Error(data.error || 'No pudimos iniciar el pago.')
-    location.href = data.url
+    if (!res.ok || !data.cajita) throw new Error(data.error || 'No pudimos iniciar el pago.')
+    await cargarCajita()
+    cajita.value = data.cajita
+    if (libre) {
+      await nextTick()
+      pintarCajita()
+    } else await ir(4) // la Cajita se dibuja cuando el paso 4 termina de entrar (enfocar)
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'No pudimos iniciar el pago.'
+  } finally {
     enviando.value = false
   }
 }
@@ -206,8 +241,9 @@ onBeforeUnmount(() => {
         <label><span>Correo</span><input v-model="cliente.email" type="email" maxlength="120" autocomplete="email" /></label>
       </fieldset>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
-      <button class="btn btn--solid pay__btn" type="submit" :disabled="enviando">
-        {{ enviando ? 'Abriendo PayPhone…' : monto ? `Pagar ${money(monto)}` : 'Pagar' }}
+      <div v-if="cajita" id="pp-button" class="ppbox"></div>
+      <button v-else class="btn btn--solid pay__btn" type="submit" :disabled="enviando">
+        {{ enviando ? 'Preparando el pago…' : monto ? `Pagar ${money(monto)}` : 'Pagar' }}
       </button>
     </form>
   </main>
@@ -318,7 +354,7 @@ onBeforeUnmount(() => {
         </section>
 
         <!-- Paso 3: entrega -->
-        <section v-else class="panel" aria-labelledby="paso-3">
+        <section v-else-if="paso === 3" class="panel" aria-labelledby="paso-3">
           <header class="panel__head">
             <h2 id="paso-3" ref="tituloPaso" tabindex="-1" class="panel__title">{{ esRegalo ? '¿A dónde lo enviamos?' : 'Datos de entrega' }}</h2>
             <p class="panel__sub">{{ ENTREGA }}. Te escribimos por WhatsApp para coordinar.</p>
@@ -345,6 +381,15 @@ onBeforeUnmount(() => {
               <input v-model="cliente.ciudad" type="text" maxlength="60" autocomplete="address-level2" required enterkeyhint="done" />
             </label>
           </div>
+        </section>
+
+        <!-- Paso 4: Cajita de Pagos de PayPhone -->
+        <section v-else class="panel" aria-labelledby="paso-4">
+          <header class="panel__head">
+            <h2 id="paso-4" ref="tituloPaso" tabindex="-1" class="panel__title">Paga con tu tarjeta</h2>
+            <p class="panel__sub">Ingresa tu tarjeta de crédito o débito en el recuadro seguro de PayPhone. El formulario dura 10 minutos.</p>
+          </header>
+          <div id="pp-button" class="ppbox"></div>
         </section>
         </Transition>
 
@@ -388,11 +433,12 @@ onBeforeUnmount(() => {
           <span>Total <small>IVA incluido</small></span>
           <strong :key="total" class="bump">{{ money(total) }}</strong>
         </div>
-        <button class="btn btn--solid sum__btn" type="submit" :disabled="enviando">
+        <button v-if="paso < 4" class="btn btn--solid sum__btn" type="submit" :disabled="enviando">
           <Transition name="fade" mode="out-in">
-            <span :key="enviando ? 'env' : accion">{{ enviando ? 'Abriendo PayPhone…' : accion }}</span>
+            <span :key="enviando ? 'env' : accion">{{ enviando ? 'Preparando el pago…' : accion }}</span>
           </Transition>
         </button>
+        <p v-else class="sum__hint">Completa el pago en el recuadro de PayPhone.</p>
         <ul class="sum__perks">
           <li>{{ ENVIO }}</li>
           <li>Tarjeta de crédito o débito por PayPhone</li>
@@ -1499,5 +1545,23 @@ onBeforeUnmount(() => {
 
 .paper p {
   transition: color 0.3s;
+}
+
+/* Cajita de PayPhone: fondo claro para que su formulario se lea bien sobre el vino */
+.ppbox {
+  min-height: 420px;
+  width: 100%;
+  padding: clamp(12px, 3vw, 24px);
+  border-radius: 20px;
+  background: #fdfaf4;
+  color: #1c0302;
+  color-scheme: light;
+}
+
+.sum__hint {
+  margin: 0;
+  font-size: 0.85rem;
+  text-align: center;
+  color: var(--gold);
 }
 </style>

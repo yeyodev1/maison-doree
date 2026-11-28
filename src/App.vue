@@ -18,6 +18,7 @@ import FlavorSheet, { type SheetFlavor } from './components/FlavorSheet.vue'
 import DistribuidoresPage from './components/DistribuidoresPage.vue'
 import PagosPage from './components/PagosPage.vue'
 import AdminPage from './components/AdminPage.vue'
+import DistribuidoresCta from './components/DistribuidoresCta.vue'
 
 // /distribuidores: lista de precios para distribuidores, solo por link (no está en el menú)
 const path = location.pathname.replace(/\/+$/, '')
@@ -68,6 +69,7 @@ function receta(id: string) {
     <WhereSection />
     <hr class="rule" />
     <ContactSection />
+    <DistribuidoresCta />
   </main>
 
   <SiteFooter :variant="footer" />
