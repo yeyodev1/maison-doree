@@ -183,3 +183,8 @@ button {
     transition: none;
   }
 }
+
+/* iPhone: sin zoom por doble toque al tocar botones seguidos (p. ej. el + del pedido) */
+:where(a, button, label, input, select, textarea, summary) {
+  touch-action: manipulation;
+}

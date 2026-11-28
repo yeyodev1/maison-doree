@@ -1,9 +1,9 @@
 // PayPhone (botón de pago por redirección). El token vive solo aquí, en las variables de Vercel.
 // POST { items: [{ sabor, tam, cant }], cliente, regalo? }  → { url }  compra de la tienda (el total sale de los precios guardados)
-//   regalo = { para, de, motivo, mensaje }: carta escrita a mano, gratis
+//   regalo = { para, de, mensaje }: carta escrita a mano, gratis (ya no se pide el motivo)
 // POST { monto, concepto, cliente }                → { url }  cobro de monto libre (/pagar?monto=)
 // GET ?id=&clientTransactionId=                    → estado del pago (confirma; PayPhone reversa si no se confirma en 5 min)
-import { FLAVORS, MOTIVOS } from '../src/data.js'
+import { FLAVORS } from '../src/data.js'
 import { SIZES, TX_ID, guardarPedido, json, leerPedido, leerPrecios, type Pedido, type Regalo, type SizeId } from './_lib.js'
 
 const API = 'https://pay.payphonetodoesposible.com/api/button'
@@ -48,7 +48,8 @@ export async function POST(request: Request) {
       const flavor = FLAVORS.find((f) => f.id === it.sabor)
       const tam = String(it.tam) as SizeId
       const cant = Math.floor(Number(it.cant))
-      if (!flavor || !(tam in SIZES) || !(cant >= 1 && cant <= 99)) return json({ error: 'Revisa los productos del pedido.' }, 400)
+      // Al público solo se vende la botella de 750 ml (Douglas, 28 nov 2026)
+      if (!flavor || tam !== '750' || !(cant >= 1 && cant <= 99)) return json({ error: 'Revisa los productos del pedido.' }, 400)
       cents += Math.round(precios[tam] * 100) * cant
       lineas.push(`${cant}× ${flavor.name} ${SIZES[tam]}`)
     }
@@ -58,8 +59,8 @@ export async function POST(request: Request) {
     if (body.regalo) {
       const r = body.regalo as Record<string, unknown>
       regalo = { para: texto(r.para, 80), de: texto(r.de, 80), motivo: texto(r.motivo, 40), mensaje: texto(r.mensaje, 600) }
-      if (!regalo.para || !regalo.de || !regalo.mensaje || !(MOTIVOS as readonly string[]).includes(regalo.motivo))
-        return json({ error: 'Completa los datos de la carta: para quién, de parte de quién, el motivo y el mensaje.' }, 400)
+      if (!regalo.para || !regalo.de || !regalo.mensaje)
+        return json({ error: 'Completa los datos de la carta: para quién, de parte de quién y el mensaje.' }, 400)
       detalle += ' · Regalo con carta'
     }
   } else {

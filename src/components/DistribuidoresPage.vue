@@ -7,7 +7,7 @@ import { FLAVORS, WHATSAPP } from '../data'
 // (estos son los de Douglas del 10/10/2026, por si la API no responde)
 type SizeId = '750' | '375' | '160'
 const mayorista = reactive<Record<SizeId, number>>({ '750': 14, '375': 7, '160': 3.5 })
-const pvp = reactive<Record<SizeId, number>>({ '750': 20, '375': 10, '160': 5 })
+const pvp = reactive<Record<SizeId, number>>({ '750': 25, '375': 10, '160': 5 })
 const BASE = [
   { id: '750', ml: '750 ml', label: 'Botella', iva: true, h: 300 },
   { id: '375', ml: '375 ml', label: 'Media', iva: true, h: 212 },

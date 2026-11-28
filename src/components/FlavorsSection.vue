@@ -4,11 +4,11 @@ import { FLAVORS } from '../data'
 
 defineEmits<{ receta: [id: string] }>()
 
-// Precio de la mini (el más bajo), lo edita Douglas en /admin
-const desde = ref<number | null>(null)
+// Solo se vende la botella de 750 ml; el precio lo edita Douglas en /admin
+const precio = ref<number | null>(null)
 onMounted(async () => {
   const p = await fetch('/api/precios').then((r) => r.json()).catch(() => null)
-  if (p) desde.value = Math.min(...(Object.values(p) as number[]))
+  if (p?.['750']) precio.value = p['750']
 })
 
 // Los cuatro sabores a la vista de golpe; entran escalonados con v-reveal
@@ -32,18 +32,19 @@ const STAGGER = 140
         class="flavor"
         :style="{ '--accent': f.accent, '--reveal-delay': `${200 + i * STAGGER}ms` }"
       >
-        <div class="flavor__bottles">
+        <!-- Arco como la ventana de "Próximamente", con la botella de 750 ml -->
+        <div class="flavor__arch">
           <span class="flavor__glow" aria-hidden="true"></span>
-          <img class="b b--750" :src="f.bottle" :alt="`${f.name} 750 ml`" width="215" height="900" loading="lazy" />
-          <img class="b b--375" :src="f.ticket" :alt="`${f.name} 375 ml`" width="348" height="720" loading="lazy" />
-          <img class="b b--160" :src="f.mini" :alt="`${f.name} 160 ml`" width="153" height="560" loading="lazy" />
+          <span class="flavor__floor" aria-hidden="true"></span>
+          <img class="b" :src="f.bottle" :alt="`${f.name} 750 ml`" width="215" height="900" loading="lazy" />
+          <span class="flavor__ml">750 ml</span>
         </div>
 
         <div class="flavor__info">
           <h3 class="display flavor__name">{{ f.name }}</h3>
           <p class="flavor__es">{{ f.es }}</p>
           <p class="flavor__note">{{ f.note }}</p>
-          <p v-if="desde" class="flavor__price">Desde ${{ desde.toFixed(2).replace('.', ',') }}</p>
+          <p v-if="precio" class="flavor__price">${{ precio.toFixed(2).replace('.', ',') }} <span>· Envío gratis</span></p>
           <a class="btn flavor__buy" :href="`/pagar?sabor=${f.id}`">Comprar</a>
           <button class="flavor__recipe" type="button" @click="$emit('receta', f.id)">Ingredientes y receta</button>
         </div>
@@ -114,44 +115,71 @@ const STAGGER = 140
   text-align: center;
 }
 
-.flavor__bottles {
+.flavor__arch {
   position: relative;
+  overflow: hidden;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: clamp(2px, 1vw, 12px);
   width: 100%;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--cream-faint);
+  aspect-ratio: 2 / 3;
+  padding-bottom: 9%;
+  border-radius: 999px 999px 0 0;
+  background:
+    radial-gradient(80% 60% at 50% 38%, color-mix(in srgb, var(--accent) 22%, #f7efe2), transparent 75%),
+    linear-gradient(180deg, #f4e9d8, #e6d6bc);
 }
 
 .flavor__glow {
   position: absolute;
-  inset: 8% 4% 0;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 38%, transparent), transparent);
-  filter: blur(28px);
-  opacity: 0.75;
+  inset: 18% 10% 20%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 45%, transparent), transparent);
+  filter: blur(30px);
+  opacity: 0.6;
   transition: opacity 0.6s var(--ease-out);
   pointer-events: none;
 }
 
+/* Mesa: franja inferior un poco más oscura y sombra bajo la botella */
+.flavor__floor {
+  position: absolute;
+  inset: auto 0 0;
+  height: 16%;
+  background: linear-gradient(180deg, rgba(90, 20, 16, 0.08), rgba(90, 20, 16, 0.16));
+}
+
+.flavor__floor::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: 34%;
+  height: 14px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(40, 6, 4, 0.45), transparent);
+}
+
 .b {
   position: relative;
+  height: 78%;
   width: auto;
-  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 14px 18px rgba(40, 6, 4, 0.35));
   transition: transform 0.7s var(--ease-out);
 }
 
-.b--750 {
-  height: 170px;
-}
-
-.b--375 {
-  height: 96px;
-}
-
-.b--160 {
-  height: 86px;
+.flavor__ml {
+  position: absolute;
+  top: 30%;
+  right: 8%;
+  padding: 6px 11px;
+  border: 1px solid rgba(58, 8, 5, 0.3);
+  border-radius: 999px;
+  background: rgba(251, 246, 238, 0.75);
+  color: var(--wine-700);
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
 }
 
 .flavor__info {
@@ -195,9 +223,17 @@ const STAGGER = 140
 .flavor__price {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 0.8rem;
-  letter-spacing: 0.12em;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   color: var(--gold);
+}
+
+.flavor__price span {
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  color: var(--cream-dim);
 }
 
 .flavor__recipe {
@@ -230,18 +266,8 @@ const STAGGER = 140
     opacity: 1;
   }
 
-  .flavor:hover .b--750 {
+  .flavor:hover .b {
     transform: translateY(-8px);
-  }
-
-  .flavor:hover .b--375 {
-    transform: translateY(-5px);
-    transition-delay: 40ms;
-  }
-
-  .flavor:hover .b--160 {
-    transform: translateY(-3px);
-    transition-delay: 80ms;
   }
 }
 
@@ -260,17 +286,8 @@ const STAGGER = 140
     flex-basis: calc(50% - 12px);
   }
 
-  .b--750 {
-    height: 260px;
-  }
 
-  .b--375 {
-    height: 146px;
-  }
 
-  .b--160 {
-    height: 130px;
-  }
 
   .flavor__es {
     font-size: 0.74rem;
@@ -298,17 +315,8 @@ const STAGGER = 140
     flex: 1 1 0;
   }
 
-  .b--750 {
-    height: clamp(220px, 21vw, 300px);
-  }
 
-  .b--375 {
-    height: clamp(126px, 11.8vw, 168px);
-  }
 
-  .b--160 {
-    height: clamp(112px, 10.5vw, 150px);
-  }
 
   .flavor__name {
     font-size: clamp(1.3rem, 1.9vw, 1.9rem);

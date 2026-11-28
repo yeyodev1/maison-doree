@@ -241,7 +241,7 @@ onBeforeUnmount(() => {
             </p>
             <p v-if="p.cliente.direccion" class="order__client">{{ p.cliente.direccion }}<template v-if="p.cliente.ciudad">, {{ p.cliente.ciudad }}</template></p>
             <div v-if="p.regalo" class="gift">
-              <p class="gift__head">Regalo · carta a mano · {{ p.regalo.motivo }}</p>
+              <p class="gift__head">Regalo · carta a mano<template v-if="p.regalo.motivo"> · {{ p.regalo.motivo }}</template></p>
               <p><strong>Para:</strong> {{ p.regalo.para }} · <strong>De:</strong> {{ p.regalo.de }}</p>
               <p class="gift__msg">{{ p.regalo.mensaje }}</p>
             </div>

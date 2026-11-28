@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { ENTREGA, ENVIO, FLAVORS, MOTIVOS, WHATSAPP } from '../data'
+import { ENTREGA, ENVIO, FLAVORS, WHATSAPP } from '../data'
 import ShippingBar from './ShippingBar.vue'
 
 // /pagar: tienda en 3 pasos (botellas → regalo → entrega) y pago con tarjeta por PayPhone
@@ -11,19 +11,14 @@ const q = new URLSearchParams(location.search)
 const libre = q.has('monto')
 const money = (n: number) => `$${n.toFixed(2).replace('.', ',')}`
 
-const SIZES = [
-  { id: '750', ml: '750 ml', img: 'bottle' },
-  { id: '375', ml: '375 ml', img: 'ticket' },
-  { id: '160', ml: '160 ml', img: 'mini' },
-] as const
-type SizeId = (typeof SIZES)[number]['id']
+// Desde el 28 nov 2026 solo se vende la botella grande (Douglas)
+const SIZES = [{ id: '750', ml: '750 ml', img: 'bottle' }] as const
+const TAM = '750'
 
 // Tienda
 const precios = ref<Record<string, number> | null>(null)
 const cant = reactive<Record<string, number>>({})
 const key = (sabor: string, tam: string) => `${sabor}|${tam}`
-// Tamaño que se está mirando en cada tarjeta de sabor
-const talla = reactive<Record<string, SizeId>>(Object.fromEntries(FLAVORS.map((f) => [f.id, '750'])))
 const sabor = q.get('sabor')
 if (sabor && FLAVORS.some((f) => f.id === sabor)) cant[key(sabor, '750')] = 1
 
@@ -242,7 +237,7 @@ onBeforeUnmount(() => {
         <section v-if="paso === 1" class="panel" aria-labelledby="paso-1">
           <header class="panel__head">
             <h2 id="paso-1" ref="tituloPaso" tabindex="-1" class="panel__title">Elige tus botellas</h2>
-            <p class="panel__sub">Escoge el sabor y el tamaño. Precios con IVA incluido.</p>
+            <p class="panel__sub">Botella de 750 ml. Precio con IVA incluido y envío gratis.</p>
           </header>
           <p v-if="!precios" class="panel__sub">Cargando precios…</p>
           <ul v-else class="shop">
@@ -256,25 +251,13 @@ onBeforeUnmount(() => {
               <div class="prod__body">
                 <h3 class="display prod__name">{{ f.name }}</h3>
                 <p class="prod__es">{{ f.es }}</p>
-                <fieldset class="sizes">
-                  <legend class="sr-only">Tamaño de {{ f.name }}</legend>
-                  <label v-for="s in SIZES" :key="s.id" class="size">
-                    <input v-model="talla[f.id]" type="radio" :name="`talla-${f.id}`" :value="s.id" />
-                    <span class="size__ml">{{ s.ml }}</span>
-                    <span class="size__pr">{{ money(precios[s.id]) }}</span>
-                    <Transition name="pop">
-                      <span v-if="cant[key(f.id, s.id)]" class="size__dot" aria-hidden="true">{{ cant[key(f.id, s.id)] }}</span>
-                    </Transition>
-                  </label>
-                </fieldset>
+                <p class="prod__price">{{ money(precios[TAM]) }} <small>750 ml</small></p>
                 <div class="stepper">
-                  <button type="button" :aria-label="`Quitar ${f.name} ${talla[f.id]} ml`" :disabled="!cant[key(f.id, talla[f.id])]" @click="step(key(f.id, talla[f.id]), -1)">−</button>
-                  <output :aria-label="`${f.name} ${talla[f.id]} ml en tu pedido`">
-                    <Transition name="tick" mode="out-in">
-                      <span :key="`${talla[f.id]}-${cant[key(f.id, talla[f.id])] || 0}`">{{ cant[key(f.id, talla[f.id])] || 0 }}</span>
-                    </Transition>
+                  <button type="button" :aria-label="`Quitar una ${f.name}`" :disabled="!cant[key(f.id, TAM)]" @click="step(key(f.id, TAM), -1)">−</button>
+                  <output :aria-label="`${f.name} en tu pedido`">
+                    <span :key="cant[key(f.id, TAM)] || 0" class="bump">{{ cant[key(f.id, TAM)] || 0 }}</span>
                   </output>
-                  <button type="button" :aria-label="`Agregar ${f.name} ${talla[f.id]} ml`" @click="step(key(f.id, talla[f.id]), 1)">+</button>
+                  <button type="button" :aria-label="`Agregar una ${f.name}`" @click="step(key(f.id, TAM), 1)">+</button>
                 </div>
               </div>
             </li>
@@ -317,13 +300,6 @@ onBeforeUnmount(() => {
                 </label>
               </div>
               <label>
-                <span>Motivo</span>
-                <select v-model="regalo.motivo" required>
-                  <option value="" disabled>Elige la ocasión</option>
-                  <option v-for="m in MOTIVOS" :key="m">{{ m }}</option>
-                </select>
-              </label>
-              <label>
                 <span>¿Qué quieres que diga la carta?</span>
                 <textarea v-model="regalo.mensaje" rows="6" maxlength="600" required placeholder="Escribe tu dedicatoria, o cuéntanos la idea y nosotros la escribimos a mano."></textarea>
                 <small class="count">{{ regalo.mensaje.length }}/600</small>
@@ -331,7 +307,7 @@ onBeforeUnmount(() => {
             </div>
 
             <figure class="paper" aria-label="Vista previa de la carta">
-              <span class="paper__seal" aria-hidden="true">{{ regalo.motivo || 'Maison Dorée' }}</span>
+              <span class="paper__seal" aria-hidden="true">Maison Dorée</span>
               <p class="paper__to">Para {{ regalo.para || '…' }},</p>
               <p class="paper__msg">{{ regalo.mensaje || 'Aquí va tu mensaje, escrito a mano por nuestro equipo.' }}</p>
               <p class="paper__from">Con cariño,<br />{{ regalo.de || '…' }}</p>
@@ -410,9 +386,7 @@ onBeforeUnmount(() => {
 
         <div class="sum__total">
           <span>Total <small>IVA incluido</small></span>
-          <Transition name="tick" mode="out-in">
-            <strong :key="total">{{ money(total) }}</strong>
-          </Transition>
+          <strong :key="total" class="bump">{{ money(total) }}</strong>
         </div>
         <button class="btn btn--solid sum__btn" type="submit" :disabled="enviando">
           <Transition name="fade" mode="out-in">
@@ -668,71 +642,18 @@ onBeforeUnmount(() => {
   color: var(--gold);
 }
 
-.sizes {
-  display: flex;
-  gap: 6px;
+.prod__price {
   margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.size {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 9px 4px;
-  border: 1px solid var(--cream-faint);
-  border-radius: 12px;
-  cursor: pointer;
-  text-align: center;
-  transition: border-color 0.2s, background-color 0.2s;
-}
-
-.size input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.size:has(input:checked) {
-  border-color: var(--cream);
-  background: rgba(244, 233, 216, 0.08);
-}
-
-.size:has(input:focus-visible) {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
-}
-
-.size__ml {
-  font-size: 0.72rem;
-  color: var(--cream-dim);
-}
-
-.size__pr {
-  font-size: 0.92rem;
+  font-size: 1.15rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.size__dot {
-  position: absolute;
-  top: -8px;
-  right: -6px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--gold);
-  color: var(--wine-900);
-  font-size: 0.68rem;
-  font-weight: 700;
-  line-height: 20px;
+.prod__price small {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--cream-dim);
 }
 
 .stepper {
@@ -1474,26 +1395,19 @@ onBeforeUnmount(() => {
   }
 }
 
-.tick-enter-active,
-.tick-leave-active {
+/* Contadores: cada número nuevo se monta con su propia animación, nunca queda vacío */
+.bump {
   display: inline-block;
-  transition:
-    opacity 0.16s var(--ease-out),
-    translate 0.2s var(--ease-out);
-}
 
-.tick-enter-from,
-.tick-leave-to {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .tick-enter-from {
-    translate: 0 40%;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: bump 0.28s var(--ease-out);
   }
+}
 
-  .tick-leave-to {
-    translate: 0 -40%;
+@keyframes bump {
+  from {
+    opacity: 0.2;
+    translate: 0 35%;
   }
 }
 
@@ -1569,13 +1483,11 @@ onBeforeUnmount(() => {
     scale: 1.04;
   }
 
-  .size:active,
   .stepper button:not(:disabled):active,
   .opt:active {
     scale: 0.97;
   }
 
-  .size,
   .stepper button,
   .opt {
     transition:

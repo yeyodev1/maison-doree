@@ -9,7 +9,7 @@ export const json = (body: unknown, status = 200, headers: Record<string, string
 export const SIZES = { '750': '750 ml', '375': '375 ml', '160': '160 ml' } as const
 export type SizeId = keyof typeof SIZES
 export type Precios = Record<SizeId, number>
-const PRECIO_BASE: Precios = { '750': 20, '375': 10, '160': 5 }
+const PRECIO_BASE: Precios = { '750': 25, '375': 10, '160': 5 }
 // Precio mayorista para distribuidores (Douglas, 10/10/2026), también editable en /admin
 const MAYORISTA_BASE: Precios = { '750': 14, '375': 7, '160': 3.5 }
 

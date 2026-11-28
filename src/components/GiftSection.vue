@@ -4,8 +4,8 @@ import { ENTREGA, ENVIO } from '../data'
 // Regalos (Douglas, 26 nov 2026): un solo envoltorio para todas las ventas (papel kraft mate vino con el cóndor);
 // lo único que cambia en un regalo es la carta, que el equipo escribe a mano y no cuesta nada.
 const pasos = [
-  { t: 'Elige', d: 'Escoge los sabores y tamaños que quieres regalar.' },
-  { t: 'Cuéntanos', d: 'Marca «Es un regalo» y dinos para quién es, de parte de quién, el motivo y lo que quieres decirle.' },
+  { t: 'Elige', d: 'Escoge los sabores que quieres regalar.' },
+  { t: 'Cuéntanos', d: 'Marca «Es un regalo» y dinos para quién es, de parte de quién y lo que quieres decirle.' },
   { t: 'Lo escribimos a mano', d: 'Una persona de nuestro equipo escribe tu carta a mano y la envía con la botella.' },
 ]
 </script>
