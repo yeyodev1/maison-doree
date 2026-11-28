@@ -1,20 +1,46 @@
 <script setup lang="ts">
-// Portada con foto fija (Douglas pidió quitar el video de fondo); el film sigue disponible con «Ver el film»
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+
+// Portada con el video de Saint Manicho de fondo, siempre en bucle (Douglas, 28 nov 2026).
+// Arranca en silencio (los navegadores no dejan reproducir con sonido sin un toque);
+// al aceptar la puerta de edad se prende el sonido, y el botón del altavoz lo apaga o prende.
 const emit = defineEmits<{ play: [src: string, title: string] }>()
+
+const video = ref<HTMLVideoElement>()
+const sonido = ref(false)
+
+function ponerSonido(on: boolean) {
+  const v = video.value
+  if (!v) return
+  v.muted = !on
+  sonido.value = on
+  v.play().catch(() => {
+    // Si el navegador no deja sonar, sigue en silencio para que el fondo nunca se detenga
+    v.muted = true
+    sonido.value = false
+    v.play().catch(() => {})
+  })
+}
+const alAceptar = () => ponerSonido(true)
+
+onMounted(() => window.addEventListener('md-edad-ok', alAceptar))
+onBeforeUnmount(() => window.removeEventListener('md-edad-ok', alAceptar))
 </script>
 
 <template>
   <section id="top" class="hero">
-    <img
-      class="hero__img"
-      src="/images/hero-2400.jpg"
-      srcset="/images/hero-1280.jpg 1280w, /images/hero-2400.jpg 2400w"
-      sizes="(max-width: 700px) 250vw, 100vw"
-      alt="Licor crema Maison Dorée cayendo espeso sobre hielo en una copa"
-      width="2400"
-      height="1339"
-      fetchpriority="high"
-    />
+    <video
+      ref="video"
+      class="hero__video"
+      src="/video/hero.mp4"
+      poster="/video/hero-poster.jpg"
+      autoplay
+      muted
+      loop
+      playsinline
+      preload="auto"
+      aria-hidden="true"
+    ></video>
     <div class="hero__shade" aria-hidden="true"></div>
 
     <div class="hero__content">
@@ -38,6 +64,18 @@ const emit = defineEmits<{ play: [src: string, title: string] }>()
       </div>
     </div>
 
+    <button class="hero__sound" type="button" :aria-label="sonido ? 'Silenciar el video' : 'Activar el sonido del video'" :aria-pressed="sonido" @click="ponerSonido(!sonido)">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />
+        <template v-if="sonido">
+          <path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          <path d="M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </template>
+        <path v-else d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+      <span v-if="sonido" class="hero__bars" aria-hidden="true"><i></i><i></i><i></i></span>
+    </button>
+
     <a class="hero__scroll" href="#sabores" aria-label="Bajar a los sabores">
       <span></span>
     </a>
@@ -57,22 +95,93 @@ const emit = defineEmits<{ play: [src: string, title: string] }>()
   isolation: isolate;
 }
 
-.hero__img {
+.hero__video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  /* En móvil queda la copa con el vertido */
-  object-position: 62% 50%;
+}
+
+/* Altavoz sin texto: abajo a la izquierda, ondas que se mueven mientras suena */
+.hero__sound {
+  position: absolute;
+  z-index: 2;
+  left: var(--gutter);
+  bottom: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid rgba(244, 233, 216, 0.35);
+  border-radius: 999px;
+  background: rgba(28, 3, 2, 0.35);
+  backdrop-filter: blur(8px);
+  color: var(--cream);
+  transition:
+    background-color 0.3s,
+    border-color 0.3s;
+}
+
+.hero__sound:hover {
+  border-color: var(--cream);
+  background: rgba(28, 3, 2, 0.55);
+}
+
+.hero__sound:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.hero__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.hero__bars i {
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--gold);
+  transform-origin: bottom;
+  scale: 1 0.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero__bars i {
+    animation: ola 0.9s ease-in-out infinite;
+  }
+
+  .hero__bars i:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+
+  .hero__bars i:nth-child(3) {
+    animation-delay: -0.6s;
+  }
+}
+
+@keyframes ola {
+  0%,
+  100% {
+    scale: 1 0.3;
+  }
+  50% {
+    scale: 1 1;
+  }
 }
 
 .hero__shade {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(28, 3, 2, 0.5) 0%, transparent 18%),
-    linear-gradient(90deg, rgba(28, 3, 2, 0.82) 0%, rgba(28, 3, 2, 0.55) 38%, transparent 68%);
+    linear-gradient(180deg, rgba(28, 3, 2, 0.45) 0%, transparent 16%),
+    linear-gradient(90deg, rgba(28, 3, 2, 0.6) 0%, transparent 50%);
 }
 
 .hero__content {

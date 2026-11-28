@@ -20,6 +20,8 @@ function accept() {
   } catch {}
   open.value = false
   document.body.classList.remove('is-locked')
+  // Mismo toque: el video del hero puede empezar con sonido (ver HeroSection)
+  window.dispatchEvent(new Event('md-edad-ok'))
 }
 </script>
 
