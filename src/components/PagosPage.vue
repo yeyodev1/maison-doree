@@ -65,16 +65,20 @@ const PASOS = ['Botellas', 'Regalo', 'Entrega'] as const
 const paso = ref(1)
 const tituloPaso = ref<HTMLElement | null>(null)
 const verPedido = ref(false)
+// Dirección del cambio de paso, para que la animación se deslice hacia adelante o hacia atrás
+const dir = ref<'fwd' | 'back'>('fwd')
 const accion = computed(() => (paso.value === 1 ? 'Continuar al regalo' : paso.value === 2 ? 'Continuar a la entrega' : total.value ? `Pagar ${money(total.value)}` : 'Pagar'))
 
-async function ir(n: number) {
+function ir(n: number) {
   error.value = ''
+  dir.value = n > paso.value ? 'fwd' : 'back'
   paso.value = n
   verPedido.value = false
-  await nextTick()
-  window.scrollTo({ top: 0 })
-  tituloPaso.value?.focus({ preventScroll: true })
+  window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  return nextTick()
 }
+// El paso nuevo entra cuando termina de salir el anterior: ahí recién existe su título
+const enfocar = () => tituloPaso.value?.focus({ preventScroll: true })
 
 function siguiente() {
   if (!items.value.length) {
@@ -233,6 +237,7 @@ onBeforeUnmount(() => {
           </nav>
         </div>
 
+        <Transition :name="`step-${dir}`" mode="out-in" @after-enter="enfocar">
         <!-- Paso 1: botellas -->
         <section v-if="paso === 1" class="panel" aria-labelledby="paso-1">
           <header class="panel__head">
@@ -244,7 +249,9 @@ onBeforeUnmount(() => {
             <li v-for="f in FLAVORS" :key="f.id" class="prod" :class="{ 'prod--on': enTarjeta(f.id) }" :style="{ '--accent': f.accent }">
               <div class="prod__media">
                 <img :src="f.bottle" :alt="f.name" width="215" height="900" loading="lazy" />
-                <span v-if="enTarjeta(f.id)" class="prod__badge">{{ enTarjeta(f.id) }} en tu pedido</span>
+                <Transition name="pop">
+                  <span v-if="enTarjeta(f.id)" class="prod__badge">{{ enTarjeta(f.id) }} en tu pedido</span>
+                </Transition>
               </div>
               <div class="prod__body">
                 <h3 class="display prod__name">{{ f.name }}</h3>
@@ -255,12 +262,18 @@ onBeforeUnmount(() => {
                     <input v-model="talla[f.id]" type="radio" :name="`talla-${f.id}`" :value="s.id" />
                     <span class="size__ml">{{ s.ml }}</span>
                     <span class="size__pr">{{ money(precios[s.id]) }}</span>
-                    <span v-if="cant[key(f.id, s.id)]" class="size__dot" aria-hidden="true">{{ cant[key(f.id, s.id)] }}</span>
+                    <Transition name="pop">
+                      <span v-if="cant[key(f.id, s.id)]" class="size__dot" aria-hidden="true">{{ cant[key(f.id, s.id)] }}</span>
+                    </Transition>
                   </label>
                 </fieldset>
                 <div class="stepper">
                   <button type="button" :aria-label="`Quitar ${f.name} ${talla[f.id]} ml`" :disabled="!cant[key(f.id, talla[f.id])]" @click="step(key(f.id, talla[f.id]), -1)">−</button>
-                  <output :aria-label="`${f.name} ${talla[f.id]} ml en tu pedido`">{{ cant[key(f.id, talla[f.id])] || 0 }}</output>
+                  <output :aria-label="`${f.name} ${talla[f.id]} ml en tu pedido`">
+                    <Transition name="tick" mode="out-in">
+                      <span :key="`${talla[f.id]}-${cant[key(f.id, talla[f.id])] || 0}`">{{ cant[key(f.id, talla[f.id])] || 0 }}</span>
+                    </Transition>
+                  </output>
                   <button type="button" :aria-label="`Agregar ${f.name} ${talla[f.id]} ml`" @click="step(key(f.id, talla[f.id]), 1)">+</button>
                 </div>
               </div>
@@ -290,6 +303,7 @@ onBeforeUnmount(() => {
             </label>
           </fieldset>
 
+          <Transition name="grow">
           <div v-if="esRegalo" class="letter">
             <div class="fields">
               <div class="pair">
@@ -324,6 +338,7 @@ onBeforeUnmount(() => {
               <figcaption>Así la escribimos a mano</figcaption>
             </figure>
           </div>
+          </Transition>
         </section>
 
         <!-- Paso 3: entrega -->
@@ -355,8 +370,11 @@ onBeforeUnmount(() => {
             </label>
           </div>
         </section>
+        </Transition>
 
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <Transition name="fade">
+          <p v-if="error" class="error" role="alert">{{ error }}</p>
+        </Transition>
 
         <div class="co__nav">
           <button v-if="paso > 1" type="button" class="back" @click="ir(paso - 1)">← Volver</button>
@@ -374,26 +392,32 @@ onBeforeUnmount(() => {
 
         <div id="sum-detalle" class="sum__detail">
           <p v-if="!lineas.length" class="sum__empty">Aún no has elegido botellas.</p>
-          <ul v-else class="sum__lines">
+          <TransitionGroup v-else name="line" tag="ul" class="sum__lines">
             <li v-for="l in lineas" :key="l.k">
               <img :src="l.img" alt="" width="40" height="80" />
               <span class="sum__name">{{ l.f.name }}<small>{{ l.ml }} · {{ l.cant }} × {{ money(precios?.[l.tam] ?? 0) }}</small></span>
               <strong>{{ money(l.sub) }}</strong>
             </li>
-          </ul>
+          </TransitionGroup>
           <dl class="sum__rows">
             <div><dt>Envío</dt><dd class="gold">Gratis</dd></div>
             <div><dt>Envoltorio Maison Dorée</dt><dd class="gold">Incluido</dd></div>
-            <div v-if="esRegalo"><dt>Carta escrita a mano</dt><dd class="gold">Gratis</dd></div>
+            <Transition name="fade">
+              <div v-if="esRegalo"><dt>Carta escrita a mano</dt><dd class="gold">Gratis</dd></div>
+            </Transition>
           </dl>
         </div>
 
         <div class="sum__total">
           <span>Total <small>IVA incluido</small></span>
-          <strong>{{ money(total) }}</strong>
+          <Transition name="tick" mode="out-in">
+            <strong :key="total">{{ money(total) }}</strong>
+          </Transition>
         </div>
         <button class="btn btn--solid sum__btn" type="submit" :disabled="enviando">
-          {{ enviando ? 'Abriendo PayPhone…' : accion }}
+          <Transition name="fade" mode="out-in">
+            <span :key="enviando ? 'env' : accion">{{ enviando ? 'Abriendo PayPhone…' : accion }}</span>
+          </Transition>
         </button>
         <ul class="sum__perks">
           <li>{{ ENVIO }}</li>
@@ -1072,10 +1096,32 @@ onBeforeUnmount(() => {
   max-height: 45svh;
   overflow-y: auto;
   overscroll-behavior: contain;
+  opacity: 0;
+  transition:
+    display 0.3s,
+    opacity 0.3s var(--ease-out),
+    translate 0.35s var(--ease-out);
+  transition-behavior: allow-discrete;
+
+  @media (prefers-reduced-motion: no-preference) {
+    translate: 0 14px;
+  }
 }
 
 .sum--open .sum__detail {
   display: flex;
+  opacity: 1;
+  translate: 0;
+}
+
+@starting-style {
+  .sum--open .sum__detail {
+    opacity: 0;
+
+    @media (prefers-reduced-motion: no-preference) {
+      translate: 0 14px;
+    }
+  }
 }
 
 .sum__empty {
@@ -1236,6 +1282,8 @@ onBeforeUnmount(() => {
 
   .sum__detail {
     max-height: none;
+    opacity: 1;
+    translate: 0;
   }
 }
 
@@ -1350,5 +1398,194 @@ onBeforeUnmount(() => {
     font-size: 0.72rem;
     letter-spacing: 0.04em;
   }
+}
+
+/* ---------- Transiciones ---------- */
+/* Todo se desvanece siempre; el movimiento solo si la persona no pidió reducirlo */
+.steps__btn,
+.steps__n {
+  transition:
+    background-color 0.35s var(--ease-out),
+    border-color 0.35s var(--ease-out),
+    color 0.35s var(--ease-out);
+}
+
+.step-fwd-enter-active,
+.step-back-enter-active {
+  transition:
+    opacity 0.4s var(--ease-out),
+    translate 0.5s var(--ease-out);
+}
+
+.step-fwd-leave-active,
+.step-back-leave-active {
+  transition:
+    opacity 0.18s ease-in,
+    translate 0.18s ease-in;
+}
+
+.step-fwd-enter-from,
+.step-fwd-leave-to,
+.step-back-enter-from,
+.step-back-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .step-fwd-enter-from,
+  .step-back-leave-to {
+    translate: 48px 0;
+  }
+
+  .step-fwd-leave-to,
+  .step-back-enter-from {
+    translate: -48px 0;
+  }
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.25s var(--ease-out);
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.pop-enter-active {
+  transition:
+    opacity 0.25s var(--ease-out),
+    scale 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pop-leave-active {
+  transition:
+    opacity 0.15s ease-in,
+    scale 0.15s ease-in;
+}
+
+.pop-enter-from,
+.pop-leave-to {
+  opacity: 0;
+
+  @media (prefers-reduced-motion: no-preference) {
+    scale: 0.4;
+  }
+}
+
+.tick-enter-active,
+.tick-leave-active {
+  display: inline-block;
+  transition:
+    opacity 0.16s var(--ease-out),
+    translate 0.2s var(--ease-out);
+}
+
+.tick-enter-from,
+.tick-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tick-enter-from {
+    translate: 0 40%;
+  }
+
+  .tick-leave-to {
+    translate: 0 -40%;
+  }
+}
+
+.grow-enter-active {
+  transition:
+    opacity 0.45s var(--ease-out),
+    translate 0.55s var(--ease-out);
+}
+
+.grow-leave-active {
+  transition:
+    opacity 0.2s ease-in,
+    translate 0.2s ease-in;
+}
+
+.grow-enter-from,
+.grow-leave-to {
+  opacity: 0;
+
+  @media (prefers-reduced-motion: no-preference) {
+    translate: 0 -16px;
+  }
+}
+
+/* La carta cae sobre la mesa un instante después del formulario */
+@media (prefers-reduced-motion: no-preference) {
+  .grow-enter-active .paper {
+    transition:
+      rotate 0.7s cubic-bezier(0.34, 1.4, 0.64, 1) 0.12s,
+      translate 0.7s var(--ease-out) 0.12s;
+  }
+
+  .grow-enter-from .paper {
+    rotate: 4deg;
+    translate: 0 24px;
+  }
+}
+
+.line-enter-active,
+.line-leave-active,
+.line-move {
+  transition:
+    opacity 0.3s var(--ease-out),
+    translate 0.4s var(--ease-out);
+}
+
+.line-leave-active {
+  position: absolute;
+  width: 100%;
+}
+
+.line-enter-from,
+.line-leave-to {
+  opacity: 0;
+
+  @media (prefers-reduced-motion: no-preference) {
+    translate: 24px 0;
+  }
+}
+
+.sum__lines {
+  position: relative;
+}
+
+/* Botella que se levanta un poco cuando ya está en el pedido */
+.prod__media img {
+  transition: translate 0.5s var(--ease-out), scale 0.5s var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .prod--on .prod__media img {
+    translate: 0 -6px;
+    scale: 1.04;
+  }
+
+  .size:active,
+  .stepper button:not(:disabled):active,
+  .opt:active {
+    scale: 0.97;
+  }
+
+  .size,
+  .stepper button,
+  .opt {
+    transition:
+      border-color 0.25s,
+      background-color 0.25s,
+      scale 0.15s var(--ease-out);
+  }
+}
+
+.paper p {
+  transition: color 0.3s;
 }
 </style>
