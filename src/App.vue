@@ -10,29 +10,20 @@ import StorySection from './components/StorySection.vue'
 import WhereSection from './components/WhereSection.vue'
 import ContactSection from './components/ContactSection.vue'
 import SiteFooter from './components/SiteFooter.vue'
-import FilmModal from './components/FilmModal.vue'
 import ShippingBar from './components/ShippingBar.vue'
 import GiftSection from './components/GiftSection.vue'
 import ReviewsSection from './components/ReviewsSection.vue'
 import FlavorSheet, { type SheetFlavor } from './components/FlavorSheet.vue'
-import DistribuidoresPage from './components/DistribuidoresPage.vue'
 import PagosPage from './components/PagosPage.vue'
 import AdminPage from './components/AdminPage.vue'
-import DistribuidoresCta from './components/DistribuidoresCta.vue'
 
-// /distribuidores: lista de precios para distribuidores, solo por link (no está en el menú)
 const path = location.pathname.replace(/\/+$/, '')
-const distribuidores = path === '/distribuidores'
 // /pagar (tienda), /pay-response (PayPhone) y /admin (precios y pedidos), ver api/
 const pagos = path === '/pagar' || path === '/pay-response'
 
 // Propuesta de color del footer: ?footer=blanco | ?footer=gris (por defecto)
 const footer = new URLSearchParams(location.search).get('footer') === 'blanco' ? 'blanco' : 'gris'
 
-const film = ref<{ src: string; title: string } | null>(null)
-function play(src: string, title: string) {
-  film.value = { src, title }
-}
 
 // Ficha de un sabor (ingredientes y receta)
 const sheet = ref<SheetFlavor | null>(null)
@@ -47,9 +38,7 @@ function receta(id: string) {
 <template>
   <AgeGate />
 
-  <DistribuidoresPage v-if="distribuidores" />
-
-  <PagosPage v-else-if="pagos" :respuesta="path === '/pay-response'" />
+  <PagosPage v-if="pagos" :respuesta="path === '/pay-response'" />
 
   <AdminPage v-else-if="path === '/admin'" />
 
@@ -58,7 +47,7 @@ function receta(id: string) {
   <SiteHeader />
 
   <main>
-    <HeroSection @play="play" />
+    <HeroSection />
     <FlavorsSection @receta="receta" />
     <hr class="rule" />
     <NewFlavorsSection @receta="receta" />
@@ -69,7 +58,6 @@ function receta(id: string) {
     <WhereSection />
     <hr class="rule" />
     <ContactSection />
-    <DistribuidoresCta />
   </main>
 
   <SiteFooter :variant="footer" />
@@ -85,7 +73,6 @@ function receta(id: string) {
   </a>
 
   <FlavorSheet :flavor="sheet" @close="sheet = null" />
-  <FilmModal :src="film?.src ?? null" :title="film?.title ?? ''" @close="film = null" />
 </template>
 
 <style scoped>

@@ -27,7 +27,7 @@ const TERMS = [
   },
   {
     title: 'Contacto legal',
-    body: 'Para cualquier consulta sobre estas condiciones escríbenos por WhatsApp o a través del formulario de distribuidores.',
+    body: 'Para cualquier consulta sobre estas condiciones escríbenos por WhatsApp o a través del formulario de puntos de venta.',
   },
 ]
 

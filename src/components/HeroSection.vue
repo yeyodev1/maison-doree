@@ -4,8 +4,6 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 // Portada con el video de Saint Manicho de fondo, siempre en bucle (Douglas, 28 nov 2026).
 // Arranca en silencio (los navegadores no dejan reproducir con sonido sin un toque);
 // al aceptar la puerta de edad se prende el sonido, y el botón del altavoz lo apaga o prende.
-const emit = defineEmits<{ play: [src: string, title: string] }>()
-
 const video = ref<HTMLVideoElement>()
 const sonido = ref(false)
 
@@ -51,16 +49,6 @@ onBeforeUnmount(() => window.removeEventListener('md-edad-ok', alAceptar))
       <p v-reveal:550 class="hero__sub">Prueba sus diferentes sabores.</p>
       <div v-reveal:750 class="hero__actions">
         <a class="btn" href="/pagar">Compra ahora</a>
-        <button
-          class="hero__film"
-          type="button"
-          @click="emit('play', '/video/saint-manicho.mp4', 'Saint Manicho — el film')"
-        >
-          <span class="hero__film-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="14" height="14"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
-          </span>
-          <span>Ver el film</span>
-        </button>
       </div>
     </div>
 
@@ -224,56 +212,6 @@ onBeforeUnmount(() => window.removeEventListener('md-edad-ok', alAceptar))
   gap: 28px;
 }
 
-.hero__film {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  border: 0;
-  background: none;
-  padding: 0;
-  font-size: 0.8rem;
-  font-weight: 500;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-}
-
-.hero__film-icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: var(--cream);
-  color: var(--wine-800);
-  transition: transform 0.4s var(--ease-out);
-}
-
-.hero__film-icon::after {
-  content: '';
-  position: absolute;
-  inset: -6px;
-  border-radius: 50%;
-  border: 1px solid rgba(244, 233, 216, 0.5);
-  animation: pulse 2.6s var(--ease-out) infinite;
-}
-
-.hero__film:hover .hero__film-icon {
-  transform: scale(1.08);
-}
-
-@keyframes pulse {
-  0% {
-    transform: scale(0.9);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1.35);
-    opacity: 0;
-  }
-}
-
-
 .hero__scroll {
   position: absolute;
   z-index: 2;
@@ -314,7 +252,6 @@ onBeforeUnmount(() => window.removeEventListener('md-edad-ok', alAceptar))
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero__film-icon::after,
   .hero__scroll span {
     animation: none;
   }

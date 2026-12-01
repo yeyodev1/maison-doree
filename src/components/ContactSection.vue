@@ -25,7 +25,7 @@ async function submit() {
         Teléfono: form.telefono,
         Correo: form.correo,
         _replyto: form.correo,
-        _subject: `Nuevo distribuidor: ${form.nombre} (${form.ciudad})`,
+        _subject: `Nuevo punto de venta: ${form.nombre} (${form.ciudad})`,
         _template: 'table',
         _captcha: 'false',
       }),
@@ -43,7 +43,7 @@ async function submit() {
 <template>
   <section id="contacto" class="contact" aria-labelledby="contact-title">
     <header class="contact__head">
-      <p v-reveal class="eyebrow">Distribuidores</p>
+      <p v-reveal class="eyebrow">Punto de venta</p>
       <h2 id="contact-title" v-reveal:120 class="display contact__title">¿Quieres vender nuestros productos?</h2>
       <p v-reveal:220 class="contact__sub">Déjanos tus datos y nos pondremos en contacto contigo.</p>
     </header>

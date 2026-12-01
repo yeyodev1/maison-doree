@@ -10,10 +10,6 @@ export const SIZES = { '750': '750 ml', '375': '375 ml', '160': '160 ml' } as co
 export type SizeId = keyof typeof SIZES
 export type Precios = Record<SizeId, number>
 const PRECIO_BASE: Precios = { '750': 25, '375': 10, '160': 5 }
-// Precio mayorista para distribuidores (Douglas, 10/10/2026), también editable en /admin
-const MAYORISTA_BASE: Precios = { '750': 14, '375': 7, '160': 3.5 }
-// Archivo nuevo: config/mayorista.json guardó precios por caja ($180) cuando las cajas eran para distribuidores
-export const MAYORISTA_JSON = 'config/mayorista-unidad.json'
 
 async function leer<T>(pathname: string): Promise<T | null> {
   const r = await get(pathname, { access: 'private', useCache: false })
@@ -24,7 +20,6 @@ export const guardar = (pathname: string, data: unknown) =>
   put(pathname, JSON.stringify(data), { access: 'private', allowOverwrite: true, contentType: 'application/json' })
 
 export const leerPrecios = async (): Promise<Precios> => ({ ...PRECIO_BASE, ...(await leer<Partial<Precios>>('config/precios.json')) })
-export const leerMayorista = async (): Promise<Precios> => ({ ...MAYORISTA_BASE, ...(await leer<Partial<Precios>>(MAYORISTA_JSON)) })
 
 // Archivos privados (audios y fotos de reseñas): se sirven por /api/media
 export const leerArchivo = (pathname: string) => get(pathname, { access: 'private', useCache: false })

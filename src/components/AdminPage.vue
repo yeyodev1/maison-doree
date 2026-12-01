@@ -42,9 +42,7 @@ const error = ref('')
 const cargando = ref(false)
 
 const precios = reactive<Record<string, number>>({})
-const mayorista = reactive<Record<string, number>>({})
 const aviso = ref('')
-const avisoMayorista = ref('')
 const pedidos = ref<Pedido[]>([])
 const soloPagados = ref(true)
 const soloRegalos = ref(false)
@@ -60,7 +58,6 @@ async function cargar() {
   if (!res.ok) return
   pedidos.value = ((await res.json()) as Pedido[]).map((p) => ({ ...p, entrega: p.entrega ?? 'Por preparar' }))
   Object.assign(precios, await fetch('/api/precios').then((r) => r.json()))
-  Object.assign(mayorista, await fetch('/api/precios?tipo=mayorista').then((r) => r.json()))
 }
 
 async function entrar() {
@@ -89,16 +86,6 @@ async function guardarPrecios() {
   const data = await res.json().catch(() => ({}))
   if (res.status === 401) sesion.value = false
   aviso.value = res.ok ? 'Precios guardados. Ya se ven en la tienda.' : data.error || 'No se pudo guardar.'
-}
-
-async function guardarMayorista() {
-  avisoMayorista.value = ''
-  cargando.value = true
-  const res = await fetch('/api/precios?tipo=mayorista', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mayorista) })
-  cargando.value = false
-  const data = await res.json().catch(() => ({}))
-  if (res.status === 401) sesion.value = false
-  avisoMayorista.value = res.ok ? 'Precios de distribuidores guardados. Ya se ven en /distribuidores.' : data.error || 'No se pudo guardar.'
 }
 
 // Entrega de cada pedido: quien arma la caja y escribe la carta va marcando el avance
@@ -182,7 +169,7 @@ onBeforeUnmount(() => {
       <form v-if="tab === 'precios'" class="card" @submit.prevent="guardarPrecios">
         <header class="card__head">
           <h2 class="display h2">Precios de la tienda</h2>
-          <p class="sub">Precio de venta al público (PVP) con IVA incluido. Es el mismo para todos los sabores. También es el PVP sugerido en /distribuidores.</p>
+          <p class="sub">Precio de venta al público (PVP) con IVA incluido. Es el mismo para todos los sabores.</p>
         </header>
         <div class="prices">
           <label v-for="s in SIZES" :key="s.id">
@@ -192,23 +179,6 @@ onBeforeUnmount(() => {
         </div>
         <div class="card__foot">
           <p class="note" aria-live="polite">{{ aviso }}</p>
-          <button class="btn btn--solid" type="submit" :disabled="cargando">Guardar precios</button>
-        </div>
-      </form>
-
-      <form v-if="tab === 'precios'" class="card" @submit.prevent="guardarMayorista">
-        <header class="card__head">
-          <h2 class="display h2">Precios para distribuidores</h2>
-          <p class="sub">Precio mayorista por unidad, IVA incluido. Se ven en <a class="link" href="/distribuidores" target="_blank" rel="noopener">/distribuidores</a>.</p>
-        </header>
-        <div class="prices">
-          <label v-for="s in SIZES" :key="s.id">
-            <span>{{ s.ml }}</span>
-            <input v-model.number="mayorista[s.id]" type="number" inputmode="decimal" min="1" max="1000" step="0.01" required />
-          </label>
-        </div>
-        <div class="card__foot">
-          <p class="note" aria-live="polite">{{ avisoMayorista }}</p>
           <button class="btn btn--solid" type="submit" :disabled="cargando">Guardar precios</button>
         </div>
       </form>
