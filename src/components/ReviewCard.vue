@@ -65,8 +65,8 @@ onBeforeUnmount(() => audio.value?.pause())
     </div>
 
     <footer class="rc__who">
-      <img v-if="r.foto" class="rc__avatar" :src="r.foto" :alt="''" width="48" height="48" loading="lazy" />
-      <span v-else class="rc__avatar" aria-hidden="true">{{ inicial }}</span>
+      <!-- Sin foto de perfil hasta la próxima actualización (Douglas, 28 nov 2026): solo la inicial -->
+      <span class="rc__avatar" aria-hidden="true">{{ inicial }}</span>
       <div class="rc__id">
         <strong>{{ r.nombre }}</strong>
         <a v-if="r.instagram" :href="`https://www.instagram.com/${r.instagram}`" target="_blank" rel="noopener">

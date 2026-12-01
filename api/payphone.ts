@@ -1,13 +1,16 @@
 // PayPhone, Cajita de Pagos (https://docs.payphone.app/cajita-de-pagos): el cliente paga dentro de /pagar, sin salir de la web.
-// POST { items: [{ sabor, tam, cant }], cliente, regalo? }  → { cajita }  compra de la tienda (el total sale de los precios guardados)
+// POST { items: [{ sabor, tam, cant }], cliente, regalo?, factura? }
+//   tam: '750' (botella) o 'caja' (caja para eventos: 12 × 750 ml del sabor, precio fijo con envío incluido)
+//   factura = { ruc, razon, email, direccion }: sin factura sale a consumidor final
+//   → { cajita }  compra de la tienda (el total sale de los precios guardados)
 //   regalo = { para, de, mensaje }: carta escrita a mano, gratis (ya no se pide el motivo)
 // POST { monto, concepto, cliente }                → { cajita }  cobro de monto libre (/pagar?monto=)
 //   cajita = parámetros de new PPaymentButtonBox(...). Incluye el token: la Cajita lo usa en el navegador por diseño y
 //   PayPhone solo la abre en el "Dominio Web" registrado en su app de Developer.
 // GET ?id=&clientTransactionId=                    → estado del pago (confirma; PayPhone reversa si no se confirma en 5 min)
 //   PayPhone vuelve a la "URL de Respuesta" de su app (debe ser <dominio>/pay-response).
-import { FLAVORS } from '../src/data.js'
-import { SIZES, TX_ID, guardarPedido, json, leerPedido, leerPrecios, type Pedido, type Regalo, type SizeId } from './_lib.js'
+import { CAJA_EVENTO, FLAVORS } from '../src/data.js'
+import { SIZES, TX_ID, guardarPedido, json, leerPedido, leerPrecios, type Factura, type Pedido, type Regalo, type SizeId } from './_lib.js'
 
 const CONFIRM = 'https://paymentbox.payphonetodoesposible.com/api/confirm'
 const IVA = 0.15 // los precios de Maison Dorée incluyen IVA
@@ -43,18 +46,24 @@ export async function POST(request: Request) {
   let cents: number
   let detalle: string
   let regalo: Regalo | undefined
+  let factura: Factura | undefined
   if (Array.isArray(body.items)) {
     const precios = await leerPrecios()
     const lineas: string[] = []
     cents = 0
     for (const it of (body.items as Record<string, unknown>[]).slice(0, 50)) {
       const flavor = FLAVORS.find((f) => f.id === it.sabor)
-      const tam = String(it.tam) as SizeId
+      const tam = String(it.tam)
       const cant = Math.floor(Number(it.cant))
-      // Al público solo se vende la botella de 750 ml (Douglas, 28 nov 2026)
-      if (!flavor || tam !== '750' || !(cant >= 1 && cant <= 99)) return json({ error: 'Revisa los productos del pedido.' }, 400)
-      cents += Math.round(precios[tam] * 100) * cant
-      lineas.push(`${cant}× ${flavor.name} ${SIZES[tam]}`)
+      // Al público solo se vende la botella de 750 ml y la caja para eventos (Douglas, 28 nov 2026)
+      if (!flavor || (tam !== '750' && tam !== 'caja') || !(cant >= 1 && cant <= 99)) return json({ error: 'Revisa los productos del pedido.' }, 400)
+      if (tam === 'caja') {
+        cents += CAJA_EVENTO.precio * 100 * cant
+        lineas.push(`${cant}× Caja eventos ${CAJA_EVENTO.botellas} × ${flavor.name} 750 ml`)
+      } else {
+        cents += Math.round(precios[tam as SizeId] * 100) * cant
+        lineas.push(`${cant}× ${flavor.name} ${SIZES[tam as SizeId]}`)
+      }
     }
     if (!lineas.length) return json({ error: 'Agrega al menos una botella.' }, 400)
     if (!cliente.nombre || !cliente.telefono || !cliente.direccion) return json({ error: 'Completa nombre, teléfono (ej. 0991234567) y dirección de entrega.' }, 400)
@@ -66,6 +75,13 @@ export async function POST(request: Request) {
         return json({ error: 'Completa los datos de la carta: para quién, de parte de quién y el mensaje.' }, 400)
       detalle += ' · Regalo con carta'
     }
+    if (body.factura) {
+      const f = body.factura as Record<string, unknown>
+      factura = { ruc: String(f.ruc ?? '').replace(/\D/g, ''), razon: texto(f.razon, 120), email: texto(f.email, 120), direccion: texto(f.direccion, 200) }
+      // Ecuador: cédula 10 dígitos, RUC 13
+      if (!/^(\d{10}|\d{13})$/.test(factura.ruc) || !factura.razon || !factura.email || !factura.direccion)
+        return json({ error: 'Completa los datos de facturación: cédula o RUC (10 o 13 números), nombre o razón social, correo y dirección.' }, 400)
+    }
   } else {
     cents = Math.round(Number(body.monto) * 100)
     detalle = texto(body.concepto, 100) || 'Pedido Maison Dorée'
@@ -75,7 +91,7 @@ export async function POST(request: Request) {
   const { token, storeId } = auth()
   const base = Math.round(cents / (1 + IVA))
   const id = `MD-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`
-  await guardarPedido({ id, fecha: new Date().toISOString(), estado: 'Pendiente', total: cents / 100, detalle, cliente, ...(regalo && { regalo }) })
+  await guardarPedido({ id, fecha: new Date().toISOString(), estado: 'Pendiente', total: cents / 100, detalle, cliente, ...(regalo && { regalo }), ...(factura && { factura }) })
   return json({
     cajita: {
       token,

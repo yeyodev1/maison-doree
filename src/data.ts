@@ -83,8 +83,24 @@ export const NEW_FLAVORS = [
 export const ENVIO = 'Envío gratis a todo el Ecuador'
 export const ENTREGA = 'Entrega en 24 a 72 horas por Servientrega'
 
-// Botellas por caja para distribuidores (todas las cajas tienen el mismo precio, se edita en /admin)
-export const CAJA = { '750': 12, '375': 24, '160': 48 } as const
+// Caja para tus eventos (Douglas, 28 nov 2026): 12 botellas de 750 ml de un sabor a $200 con envío incluido.
+// Ya no es para distribuidores. "Te ahorras $100" = 12 × $25 − $200.
+export const CAJA_EVENTO = { botellas: 12, precio: 200, ahorro: 100 } as const
+
+// Puntos de venta (Douglas, 28 nov 2026), agrupados por ciudad en el orden en que los mandó
+export const PUNTOS = [
+  { nombre: 'Hummis', ciudad: 'Pedro Carbo', mapa: 'https://maps.app.goo.gl/eTGx5hozef4MxWJw8' },
+  { nombre: 'Manta Fusión', ciudad: 'Pedro Carbo', mapa: 'https://maps.app.goo.gl/jp5wgJyX9JPuSdMp8' },
+  { nombre: 'Hummis', ciudad: 'Sabanilla', mapa: 'https://maps.app.goo.gl/5S1MjPeQ2KGwQM9t6' },
+  { nombre: 'Don Blas', ciudad: 'Sabanilla', mapa: 'https://maps.app.goo.gl/Yg138oKqS8vrNiRc9' },
+  { nombre: 'La Cabaña', ciudad: 'Isidro Ayora', mapa: 'https://maps.app.goo.gl/6p6EbrgWN11bMxo26' },
+  { nombre: 'Dervic', ciudad: 'Isidro Ayora', mapa: 'https://maps.app.goo.gl/Gh5GC2JJ8npPnLbX7' },
+  { nombre: 'D’Resak', ciudad: 'Cascol', mapa: 'https://maps.app.goo.gl/PKfJxN2CxjzpZcdb7' },
+  { nombre: 'Casa Gallo', ciudad: 'Samborondón', mapa: 'https://maps.app.goo.gl/KELGa6tnvQvi8sK16' },
+  { nombre: 'Hornito Rosa', ciudad: 'Portoviejo', mapa: 'https://maps.app.goo.gl/xDuc1H9n1zrpA4yD7' },
+  { nombre: 'Montuvio', ciudad: 'Portoviejo', mapa: 'https://maps.app.goo.gl/c9Kr6bzCfriJgBZX6' },
+] as const
+export const DESCUENTO_PUNTOS = 'Descuento del 20% en todos nuestros puntos de venta'
 
 export const MOTIVOS = [
   'Cumpleaños', 'Aniversario', 'Graduación', 'San Valentín', 'Navidad', 'Año nuevo', 'Día de la madre', 'Día del padre',
@@ -92,7 +108,7 @@ export const MOTIVOS = [
 ] as const
 
 // Ficha de cada sabor: descripción, ingredientes y receta (textos de Douglas)
-export const BASE = ['Leche entera', 'Huevos', 'Canela', 'Azúcar']
+export const BASE = ['Licor de caña', 'Leche entera', 'Huevos', 'Canela', 'Azúcar']
 
 export interface Ficha {
   desc: string

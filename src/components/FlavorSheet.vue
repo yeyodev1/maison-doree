@@ -36,7 +36,7 @@ const ficha = computed(() => (props.flavor ? FICHAS[props.flavor.id] : null))
             <li v-for="i in BASE" :key="i">{{ i }}</li>
             <li v-for="i in ficha.propios" :key="i" class="chips__own">{{ i }}</li>
           </ul>
-          <p class="block__note">Todos nuestros sabores parten de la misma base artesanal de leche entera, huevos, canela y azúcar. Lo marcado en dorado es lo que le da a este sabor su personalidad.</p>
+          <p class="block__note">Todos nuestros sabores parten de la misma base artesanal de licor de caña, leche entera, huevos, canela y azúcar. Lo marcado en dorado es lo que le da a este sabor su personalidad.</p>
         </section>
 
         <section class="block recipe" aria-labelledby="rec-title">

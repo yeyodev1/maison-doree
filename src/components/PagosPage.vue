@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { ENTREGA, ENVIO, FLAVORS, WHATSAPP } from '../data'
+import { CAJA_EVENTO, ENTREGA, ENVIO, FLAVORS, WHATSAPP } from '../data'
 import ShippingBar from './ShippingBar.vue'
 
 // /pagar: tienda en 3 pasos (botellas → regalo → entrega) y pago con tarjeta por PayPhone
@@ -12,7 +12,11 @@ const libre = q.has('monto')
 const money = (n: number) => `$${n.toFixed(2).replace('.', ',')}`
 
 // Desde el 28 nov 2026 solo se vende la botella grande (Douglas)
-const SIZES = [{ id: '750', ml: '750 ml', img: 'bottle' }] as const
+// y la caja para tus eventos: 12 botellas de un sabor a precio fijo con envío incluido
+const SIZES = [
+  { id: '750', ml: '750 ml', img: 'bottle' },
+  { id: 'caja', ml: `Caja de ${CAJA_EVENTO.botellas} × 750 ml`, img: 'bottle' },
+] as const
 const TAM = '750'
 
 // Tienda
@@ -25,7 +29,8 @@ if (sabor && FLAVORS.some((f) => f.id === sabor)) cant[key(sabor, '750')] = 1
 function step(k: string, d: number) {
   cant[k] = Math.max(0, Math.min(99, (cant[k] || 0) + d))
 }
-const enTarjeta = (sabor: string) => SIZES.reduce((t, s) => t + (cant[key(sabor, s.id)] || 0), 0)
+const enTarjeta = (sabor: string) => cant[key(sabor, TAM)] || 0
+const precio = (tam: string) => (tam === 'caja' ? CAJA_EVENTO.precio : (precios.value?.[tam] ?? 0))
 
 const items = computed(() =>
   Object.entries(cant)
@@ -39,10 +44,10 @@ const lineas = computed(() =>
   items.value.map((it) => {
     const f = FLAVORS.find((x) => x.id === it.sabor)!
     const s = SIZES.find((x) => x.id === it.tam)!
-    return { ...it, k: key(it.sabor, it.tam), f, ml: s.ml, img: f[s.img], sub: (precios.value?.[it.tam] ?? 0) * it.cant }
+    return { ...it, k: key(it.sabor, it.tam), f, ml: s.ml, img: f[s.img], sub: precio(it.tam) * it.cant }
   }),
 )
-const unidades = computed(() => items.value.reduce((t, it) => t + it.cant, 0))
+const unidades = computed(() => items.value.reduce((t, it) => t + it.cant * (it.tam === 'caja' ? CAJA_EVENTO.botellas : 1), 0))
 const total = computed(() => lineas.value.reduce((t, l) => t + l.sub, 0))
 
 // Formulario
@@ -52,6 +57,9 @@ const cliente = reactive({ nombre: '', telefono: '', email: '', direccion: '', c
 // Regalo: misma caja envuelta de siempre + carta escrita a mano, gratis
 const esRegalo = ref(q.has('regalo'))
 const regalo = reactive({ para: '', de: '', motivo: '', mensaje: '' })
+// Facturación (Douglas, 28 nov 2026): consumidor final o factura con cédula/RUC
+const conFactura = ref(false)
+const factura = reactive({ ruc: '', razon: '', email: '', direccion: '' })
 const enviando = ref(false)
 const error = ref('')
 
@@ -106,7 +114,7 @@ function pintarCajita() {
 
 function siguiente() {
   if (!items.value.length) {
-    ;(paso.value === 1 ? Promise.resolve() : ir(1)).then(() => (error.value = 'Agrega al menos una botella para continuar.'))
+    ;(paso.value === 1 ? Promise.resolve() : ir(1)).then(() => (error.value = 'Agrega al menos una botella o una caja para continuar.'))
     return
   }
   if (paso.value < 3) ir(paso.value + 1)
@@ -124,7 +132,7 @@ async function pagar() {
     const res = await fetch('/api/payphone', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(libre ? { monto: monto.value, concepto: concepto.value, cliente } : { items: items.value, cliente, ...(esRegalo.value && { regalo }) }),
+      body: JSON.stringify(libre ? { monto: monto.value, concepto: concepto.value, cliente } : { items: items.value, cliente, ...(esRegalo.value && { regalo }), ...(conFactura.value && { factura }) }),
     })
     const data = await res.json()
     if (!res.ok || !data.cajita) throw new Error(data.error || 'No pudimos iniciar el pago.')
@@ -156,6 +164,8 @@ onMounted(async () => {
 
   if (!props.respuesta) {
     if (!libre) precios.value = await fetch('/api/precios').then((r) => r.json()).catch(() => null)
+    // /pagar#eventos (desde la portada): baja directo a las cajas
+    if (location.hash === '#eventos') nextTick(() => document.getElementById('eventos')?.scrollIntoView())
     return
   }
   try {
@@ -298,6 +308,28 @@ onBeforeUnmount(() => {
               </div>
             </li>
           </ul>
+
+          <section id="eventos" class="evt" aria-labelledby="evt-title">
+            <header class="evt__head">
+              <p class="evt__kicker">Para tus eventos</p>
+              <h3 id="evt-title" class="display evt__title">Caja de {{ CAJA_EVENTO.botellas }} botellas</h3>
+              <p class="evt__sub">¿Fiesta, boda o reunión? {{ CAJA_EVENTO.botellas }} botellas de 750 ml del sabor que elijas, a {{ money(CAJA_EVENTO.precio) }} con envío incluido.</p>
+              <p class="evt__save">Te ahorras {{ money(CAJA_EVENTO.ahorro) }} por caja</p>
+            </header>
+            <ul class="evt__list">
+              <li v-for="f in FLAVORS" :key="f.id" class="evt__row" :class="{ 'evt__row--on': cant[key(f.id, 'caja')] }" :style="{ '--accent': f.accent }">
+                <img :src="f.bottle" alt="" width="215" height="900" loading="lazy" />
+                <span class="evt__name">{{ f.name }}<small>{{ money(CAJA_EVENTO.precio) }} la caja</small></span>
+                <div class="stepper">
+                  <button type="button" :aria-label="`Quitar una caja de ${f.name}`" :disabled="!cant[key(f.id, 'caja')]" @click="step(key(f.id, 'caja'), -1)">−</button>
+                  <output :aria-label="`Cajas de ${f.name} en tu pedido`">
+                    <span :key="cant[key(f.id, 'caja')] || 0" class="bump">{{ cant[key(f.id, 'caja')] || 0 }}</span>
+                  </output>
+                  <button type="button" :aria-label="`Agregar una caja de ${f.name}`" @click="step(key(f.id, 'caja'), 1)">+</button>
+                </div>
+              </li>
+            </ul>
+          </section>
         </section>
 
         <!-- Paso 2: regalo -->
@@ -381,6 +413,42 @@ onBeforeUnmount(() => {
               <input v-model="cliente.ciudad" type="text" maxlength="60" autocomplete="address-level2" required enterkeyhint="done" />
             </label>
           </div>
+
+          <fieldset class="bill">
+            <legend class="bill__title">Datos de facturación</legend>
+            <div class="choice">
+              <label class="opt opt--sm">
+                <input v-model="conFactura" type="radio" name="factura" :value="false" />
+                <span class="opt__t">Consumidor final</span>
+                <span class="opt__d">Sin datos en la factura.</span>
+              </label>
+              <label class="opt opt--sm">
+                <input v-model="conFactura" type="radio" name="factura" :value="true" />
+                <span class="opt__t">Factura con mis datos</span>
+                <span class="opt__d">Con tu cédula o RUC.</span>
+              </label>
+            </div>
+            <Transition name="grow">
+            <div v-if="conFactura" class="fields fields--2">
+              <label>
+                <span>Cédula o RUC</span>
+                <input v-model="factura.ruc" type="text" inputmode="numeric" pattern="\d{10}|\d{13}" maxlength="13" autocomplete="off" required placeholder="10 o 13 números" />
+              </label>
+              <label>
+                <span>Nombre o razón social</span>
+                <input v-model="factura.razon" type="text" maxlength="120" autocomplete="billing name" required />
+              </label>
+              <label class="span-2">
+                <span>Correo para la factura</span>
+                <input v-model="factura.email" type="email" maxlength="120" autocomplete="billing email" autocapitalize="none" spellcheck="false" required />
+              </label>
+              <label class="span-2">
+                <span>Dirección de facturación</span>
+                <textarea v-model="factura.direccion" rows="2" maxlength="200" autocomplete="billing street-address" required></textarea>
+              </label>
+            </div>
+            </Transition>
+          </fieldset>
         </section>
 
         <!-- Paso 4: Cajita de Pagos de PayPhone -->
@@ -416,13 +484,16 @@ onBeforeUnmount(() => {
           <TransitionGroup v-else name="line" tag="ul" class="sum__lines">
             <li v-for="l in lineas" :key="l.k">
               <img :src="l.img" alt="" width="40" height="80" />
-              <span class="sum__name">{{ l.f.name }}<small>{{ l.ml }} · {{ l.cant }} × {{ money(precios?.[l.tam] ?? 0) }}</small></span>
+              <span class="sum__name">{{ l.f.name }}<small>{{ l.ml }} · {{ l.cant }} × {{ money(precio(l.tam)) }}</small></span>
               <strong>{{ money(l.sub) }}</strong>
             </li>
           </TransitionGroup>
           <dl class="sum__rows">
             <div><dt>Envío</dt><dd class="gold">Gratis</dd></div>
             <div><dt>Envoltorio Maison Dorée</dt><dd class="gold">Incluido</dd></div>
+            <Transition name="fade">
+              <div v-if="paso >= 3"><dt>Factura</dt><dd>{{ conFactura ? 'Con tus datos' : 'Consumidor final' }}</dd></div>
+            </Transition>
             <Transition name="fade">
               <div v-if="esRegalo"><dt>Carta escrita a mano</dt><dd class="gold">Gratis</dd></div>
             </Transition>
@@ -739,6 +810,124 @@ onBeforeUnmount(() => {
 .stepper button:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
+}
+
+/* Paso 1: caja para tus eventos */
+.evt {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 12px;
+  padding: clamp(20px, 4vw, 32px);
+  border: 1px solid rgba(201, 162, 74, 0.4);
+  border-radius: 22px;
+  background: radial-gradient(80% 100% at 100% 0%, rgba(201, 162, 74, 0.14), transparent 60%);
+  scroll-margin-top: 24px;
+}
+
+.evt__head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.evt__kicker,
+.evt__save {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.evt__save {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--wine-900);
+  letter-spacing: 0.12em;
+}
+
+.evt__title {
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+}
+
+.evt__sub {
+  margin: 0;
+  color: var(--cream-dim);
+  font-size: 0.95rem;
+  text-wrap: pretty;
+}
+
+.evt__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evt__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--cream-faint);
+  border-radius: 16px;
+  transition: border-color 0.3s var(--ease-out);
+}
+
+.evt__row--on {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.evt__row img {
+  width: auto;
+  height: 64px;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.4));
+}
+
+.evt__name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
+.evt__name small {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  color: var(--cream-dim);
+}
+
+.evt__row .stepper {
+  gap: 6px;
+}
+
+/* Paso 3: facturación */
+.bill {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.bill__title {
+  margin-bottom: 14px;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+
+.opt--sm {
+  min-height: 0;
 }
 
 /* Paso 2: regalo */

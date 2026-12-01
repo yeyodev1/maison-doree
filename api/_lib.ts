@@ -11,8 +11,9 @@ export type SizeId = keyof typeof SIZES
 export type Precios = Record<SizeId, number>
 const PRECIO_BASE: Precios = { '750': 25, '375': 10, '160': 5 }
 // Precio mayorista para distribuidores (Douglas, 10/10/2026), también editable en /admin
-// Distribuidores: precio por CAJA (12 × 750, 24 × 375, 48 × 160 ml)
-const MAYORISTA_BASE: Precios = { '750': 180, '375': 180, '160': 180 }
+const MAYORISTA_BASE: Precios = { '750': 14, '375': 7, '160': 3.5 }
+// Archivo nuevo: config/mayorista.json guardó precios por caja ($180) cuando las cajas eran para distribuidores
+export const MAYORISTA_JSON = 'config/mayorista-unidad.json'
 
 async function leer<T>(pathname: string): Promise<T | null> {
   const r = await get(pathname, { access: 'private', useCache: false })
@@ -23,7 +24,7 @@ export const guardar = (pathname: string, data: unknown) =>
   put(pathname, JSON.stringify(data), { access: 'private', allowOverwrite: true, contentType: 'application/json' })
 
 export const leerPrecios = async (): Promise<Precios> => ({ ...PRECIO_BASE, ...(await leer<Partial<Precios>>('config/precios.json')) })
-export const leerMayorista = async (): Promise<Precios> => ({ ...MAYORISTA_BASE, ...(await leer<Partial<Precios>>('config/mayorista.json')) })
+export const leerMayorista = async (): Promise<Precios> => ({ ...MAYORISTA_BASE, ...(await leer<Partial<Precios>>(MAYORISTA_JSON)) })
 
 // Archivos privados (audios y fotos de reseñas): se sirven por /api/media
 export const leerArchivo = (pathname: string) => get(pathname, { access: 'private', useCache: false })
@@ -54,6 +55,7 @@ export interface Pedido {
   detalle: string
   cliente: { nombre?: string; telefono?: string; email?: string; direccion?: string; ciudad?: string }
   regalo?: Regalo // carta escrita a mano (gratis)
+  factura?: Factura // sin esto, consumidor final
   entrega?: Entrega
   guia?: string // número de guía de Servientrega
   autorizacion?: string
@@ -68,6 +70,13 @@ export interface Regalo {
   de: string
   motivo: string
   mensaje: string
+}
+
+export interface Factura {
+  ruc: string // cédula (10) o RUC (13)
+  razon: string
+  email: string
+  direccion: string
 }
 
 export const TX_ID = /^MD-\d{13}-[0-9a-f]{8}$/

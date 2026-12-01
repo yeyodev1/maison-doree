@@ -191,7 +191,8 @@ const nombreSabor = (id?: string) => SABORES.find((f) => f.id === id)?.name
           </div>
         </div>
 
-        <div class="file">
+        <!-- Foto de perfil oculta hasta la próxima actualización (Douglas, 28 nov 2026) -->
+        <div v-if="false" class="file">
           <span class="file__label">Foto de perfil (opcional)</span>
           <img v-if="fotoUrl && !quitarFoto" class="file__foto" :src="fotoUrl" alt="" width="72" height="72" />
           <div class="file__row">

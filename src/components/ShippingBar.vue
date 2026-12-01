@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ENTREGA, ENVIO } from '../data'
 
-// Cinta fina arriba de todo (pedido de Douglas): que se sepa del envío gratis antes de llegar al pago
-const items = [ENVIO, ENTREGA, 'Cada botella viaja envuelta para regalo', 'Carta escrita a mano, sin costo']
+// Cinta fina arriba de todo (pedido de Douglas): que se sepa del envío gratis antes de llegar al pago.
+// También se usa en Puntos de venta con sus propias frases.
+const props = defineProps<{ items?: readonly string[] }>()
+const items = props.items ?? [ENVIO, ENTREGA, 'Cada botella viaja envuelta para regalo', 'Carta escrita a mano, sin costo']
 </script>
 
 <template>

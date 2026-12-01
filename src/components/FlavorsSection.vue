@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { FLAVORS } from '../data'
+import { CAJA_EVENTO, FLAVORS } from '../data'
 
 defineEmits<{ receta: [id: string] }>()
 
@@ -32,11 +32,14 @@ const STAGGER = 140
         class="flavor"
         :style="{ '--accent': f.accent, '--reveal-delay': `${200 + i * STAGGER}ms` }"
       >
-        <!-- Arco como la ventana de "Próximamente", con la botella de 750 ml -->
+        <!-- Arco como el de Saint Manicho (Douglas, audio 28 nov): botella sobre una mesa con brillo y reflejo, no una línea -->
         <div class="flavor__arch">
           <span class="flavor__glow" aria-hidden="true"></span>
-          <span class="flavor__floor" aria-hidden="true"></span>
-          <img class="b" :src="f.bottle" :alt="`${f.name} 750 ml`" width="215" height="900" loading="lazy" />
+          <span class="flavor__table" aria-hidden="true"></span>
+          <div class="flavor__stand">
+            <img class="b" :src="f.bottle" :alt="`${f.name} 750 ml`" width="215" height="900" loading="lazy" />
+            <img class="b b--mirror" :src="f.bottle" alt="" width="215" height="900" loading="lazy" aria-hidden="true" />
+          </div>
           <span class="flavor__ml">750 ml</span>
         </div>
 
@@ -50,6 +53,14 @@ const STAGGER = 140
         </div>
       </li>
     </ul>
+
+    <!-- Cajas para eventos (Douglas, 28 nov 2026): ya no son para distribuidores -->
+    <a v-reveal class="evt" href="/pagar#eventos">
+      <span class="evt__kicker">Para tus eventos</span>
+      <span class="display evt__title">Caja de {{ CAJA_EVENTO.botellas }} botellas a ${{ CAJA_EVENTO.precio }}</span>
+      <span class="evt__sub">Envío incluido · Te ahorras ${{ CAJA_EVENTO.ahorro }} por caja</span>
+      <span class="btn evt__btn">Ver cajas <span aria-hidden="true">→</span></span>
+    </a>
   </section>
 </template>
 
@@ -118,54 +129,76 @@ const STAGGER = 140
 .flavor__arch {
   position: relative;
   overflow: hidden;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
   width: 100%;
   aspect-ratio: 2 / 3;
-  padding-bottom: 9%;
   border-radius: 999px 999px 0 0;
+  /* Fondo de estudio como la foto de Saint Manicho: luz cálida arriba, crema que se oscurece hacia la mesa */
   background:
-    radial-gradient(80% 60% at 50% 38%, color-mix(in srgb, var(--accent) 22%, #f7efe2), transparent 75%),
-    linear-gradient(180deg, #f4e9d8, #e6d6bc);
+    radial-gradient(75% 55% at 50% 32%, color-mix(in srgb, var(--accent) 16%, #fbf4e8), transparent 72%),
+    linear-gradient(180deg, #f3e8d6 0%, #ead9bf 72%, #e2cdae 100%);
 }
 
 .flavor__glow {
   position: absolute;
-  inset: 18% 10% 20%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 45%, transparent), transparent);
+  inset: 16% 12% 26%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 40%, transparent), transparent);
   filter: blur(30px);
-  opacity: 0.6;
+  opacity: 0.55;
   transition: opacity 0.6s var(--ease-out);
   pointer-events: none;
 }
 
-/* Mesa: franja inferior un poco más oscura y sombra bajo la botella */
-.flavor__floor {
+/* Mesa brillante: el borde se funde con el fondo (sin línea) y tiene un brillo detrás de la botella */
+.flavor__table {
   position: absolute;
   inset: auto 0 0;
-  height: 16%;
-  background: linear-gradient(180deg, rgba(90, 20, 16, 0.08), rgba(90, 20, 16, 0.16));
+  height: 30%;
+  background:
+    radial-gradient(55% 38% at 50% 26%, rgba(255, 250, 240, 0.7), transparent 70%),
+    linear-gradient(180deg, rgba(196, 158, 116, 0) 0%, rgba(196, 158, 116, 0.28) 22%, rgba(160, 118, 84, 0.4) 70%, rgba(120, 80, 56, 0.5) 100%);
 }
 
-.flavor__floor::after {
-  content: '';
+.flavor__stand {
   position: absolute;
   left: 50%;
-  top: 30%;
-  width: 34%;
-  height: 14px;
+  bottom: 13%;
+  height: 72%;
+  aspect-ratio: 215 / 900;
   translate: -50% 0;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(40, 6, 4, 0.45), transparent);
 }
 
 .b {
-  position: relative;
-  height: 78%;
-  width: auto;
-  filter: drop-shadow(0 14px 18px rgba(40, 6, 4, 0.35));
-  transition: transform 0.7s var(--ease-out);
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(14px 10px 14px rgba(70, 30, 14, 0.22));
+}
+
+/* Reflejo sobre la mesa: la misma botella de cabeza, que se desvanece */
+.b--mirror {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  scale: 1 -1;
+  opacity: 0.32;
+  filter: blur(1.2px);
+  -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 24%);
+  mask-image: linear-gradient(to top, #000 0%, transparent 24%);
+  pointer-events: none;
+}
+
+/* Sombra de contacto donde la botella toca la mesa */
+.flavor__stand::after {
+  content: '';
+  position: absolute;
+  left: -22%;
+  right: -22%;
+  bottom: -1.6%;
+  height: 4%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(50, 14, 6, 0.42), transparent);
+  pointer-events: none;
 }
 
 .flavor__ml {
@@ -266,9 +299,57 @@ const STAGGER = 140
     opacity: 1;
   }
 
-  .flavor:hover .b {
-    transform: translateY(-8px);
-  }
+}
+
+/* Caja para tus eventos */
+.evt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 720px;
+  margin: clamp(56px, 9vh, 96px) auto 0;
+  padding: clamp(24px, 4vw, 40px);
+  border: 1px solid rgba(201, 162, 74, 0.4);
+  border-radius: 28px;
+  background: radial-gradient(80% 120% at 50% 0%, rgba(201, 162, 74, 0.16), transparent 65%);
+  text-align: center;
+  transition: border-color 0.4s var(--ease-out);
+}
+
+.evt:hover {
+  border-color: var(--gold);
+}
+
+.evt:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+}
+
+.evt__kicker {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.evt__title {
+  font-size: clamp(1.5rem, 4vw, 2.4rem);
+  text-wrap: balance;
+}
+
+.evt__sub {
+  color: var(--cream-dim);
+  font-size: 0.95rem;
+}
+
+.evt__btn {
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 24px;
+  font-size: 0.72rem;
 }
 
 /* Tablet */
@@ -324,13 +405,8 @@ const STAGGER = 140
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .b,
   .flavor__glow {
     transition: none;
-  }
-
-  .flavor:hover .b {
-    transform: none;
   }
 }
 </style>

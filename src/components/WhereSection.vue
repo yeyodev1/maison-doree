@@ -1,11 +1,34 @@
+<script setup lang="ts">
+import { DESCUENTO_PUNTOS, PUNTOS } from '../data'
+import ShippingBar from './ShippingBar.vue'
+
+// Puntos de venta (Douglas, 28 nov 2026), agrupados por ciudad
+const ciudades = [...new Set(PUNTOS.map((p) => p.ciudad))].map((ciudad) => ({ ciudad, puntos: PUNTOS.filter((p) => p.ciudad === ciudad) }))
+const tira = [DESCUENTO_PUNTOS, `${PUNTOS.length} puntos de venta en Guayas y Manabí`]
+</script>
+
 <template>
-  <!-- En pausa hasta enero: ahí se agregan los logos de restaurantes y reposterías aliados -->
   <section id="donde" class="where" aria-labelledby="where-title">
-    <h2 id="where-title" v-reveal class="display where__title">Dónde encontrarnos</h2>
-    <p v-reveal:120 class="eyebrow">Próximamente</p>
-    <p v-reveal:220 class="where__copy">
-      Puntos de venta ya disponibles a nivel nacional, en breve todos los detalles.
-    </p>
+    <header class="where__head">
+      <p v-reveal class="eyebrow">Puntos de venta</p>
+      <h2 id="where-title" v-reveal:120 class="display where__title">Dónde encontrarnos</h2>
+    </header>
+
+    <ShippingBar class="where__bar" :items="tira" />
+
+    <ul class="where__list">
+      <li v-for="(c, i) in ciudades" :key="c.ciudad" v-reveal class="city" :style="{ '--reveal-delay': `${i * 80}ms` }">
+        <h3 class="city__name">{{ c.ciudad }}</h3>
+        <ul class="city__places">
+          <li v-for="p in c.puntos" :key="p.nombre">
+            <a class="place" :href="p.mapa" target="_blank" rel="noopener">
+              <span class="place__name">{{ p.nombre }}</span>
+              <span class="place__map">Ver en el mapa<span class="sr-only"> (se abre en Google Maps)</span> <span aria-hidden="true">↗</span></span>
+            </a>
+          </li>
+        </ul>
+      </li>
+    </ul>
   </section>
 </template>
 
@@ -14,20 +37,101 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 22px;
-  padding: clamp(88px, 14vh, 160px) var(--gutter);
+  gap: clamp(28px, 5vh, 48px);
+  padding: clamp(88px, 14vh, 160px) 0;
+}
+
+.where__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 0 var(--gutter);
   text-align: center;
+}
+
+.where__head .eyebrow {
+  margin: 0;
 }
 
 .where__title {
   font-size: clamp(2.2rem, 7vw, 6rem);
 }
 
-.where__copy {
-  max-width: 520px;
+.where__bar {
+  align-self: stretch;
+}
+
+.where__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  width: 100%;
+  max-width: 1240px;
   margin: 0;
-  font-size: 1.05rem;
-  line-height: 1.7;
+  padding: 0 var(--gutter);
+  list-style: none;
+}
+
+.city {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+  border: 1px solid var(--cream-faint);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(244, 233, 216, 0.05), transparent 70%);
+}
+
+.city__name {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.city__places {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(244, 233, 216, 0.06);
+  transition: background-color 0.3s var(--ease-out);
+}
+
+.place:hover {
+  background: rgba(244, 233, 216, 0.12);
+}
+
+.place:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.place__name {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+
+.place__map {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--cream-dim);
 }
 </style>

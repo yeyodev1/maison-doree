@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import AdminResenas from './AdminResenas.vue'
-import { CAJA } from '../data'
 
 // /admin: panel de la tienda (precios y pedidos). Credenciales en las variables ADMIN_EMAIL / ADMIN_PASSWORD de Vercel.
 interface Pedido {
@@ -12,6 +11,7 @@ interface Pedido {
   detalle: string
   cliente: { nombre?: string; telefono?: string; email?: string; direccion?: string; ciudad?: string }
   regalo?: { para: string; de: string; motivo: string; mensaje: string }
+  factura?: { ruc: string; razon: string; email: string; direccion: string }
   entrega?: (typeof ENTREGAS)[number]
   guia?: string
   autorizacion?: string
@@ -19,9 +19,9 @@ interface Pedido {
 }
 
 const SIZES = [
-  { id: '750', ml: '750 ml · Botella', caja: `Caja de ${CAJA['750']} × 750 ml` },
-  { id: '375', ml: '375 ml · Media', caja: `Caja de ${CAJA['375']} × 375 ml` },
-  { id: '160', ml: '160 ml · Mini', caja: `Caja de ${CAJA['160']} × 160 ml` },
+  { id: '750', ml: '750 ml · Botella' },
+  { id: '375', ml: '375 ml · Media' },
+  { id: '160', ml: '160 ml · Mini' },
 ] as const
 const ESTADO = { Approved: 'Pagado', Pendiente: 'Sin pagar', Canceled: 'Cancelado' } as const
 const ENTREGAS = ['Por preparar', 'Carta lista', 'Enviado', 'Entregado'] as const
@@ -199,11 +199,11 @@ onBeforeUnmount(() => {
       <form v-if="tab === 'precios'" class="card" @submit.prevent="guardarMayorista">
         <header class="card__head">
           <h2 class="display h2">Precios para distribuidores</h2>
-          <p class="sub">Precio por caja, IVA incluido (pedido mínimo: una caja). Se ven en <a class="link" href="/distribuidores" target="_blank" rel="noopener">/distribuidores</a>.</p>
+          <p class="sub">Precio mayorista por unidad, IVA incluido. Se ven en <a class="link" href="/distribuidores" target="_blank" rel="noopener">/distribuidores</a>.</p>
         </header>
         <div class="prices">
           <label v-for="s in SIZES" :key="s.id">
-            <span>{{ s.caja }}</span>
+            <span>{{ s.ml }}</span>
             <input v-model.number="mayorista[s.id]" type="number" inputmode="decimal" min="1" max="1000" step="0.01" required />
           </label>
         </div>
@@ -241,6 +241,10 @@ onBeforeUnmount(() => {
               <a v-if="p.cliente.email" :href="`mailto:${p.cliente.email}`">{{ p.cliente.email }}</a>
             </p>
             <p v-if="p.cliente.direccion" class="order__client">{{ p.cliente.direccion }}<template v-if="p.cliente.ciudad">, {{ p.cliente.ciudad }}</template></p>
+            <p class="order__client"><strong>Factura:</strong>
+              <template v-if="p.factura">{{ p.factura.razon }} · {{ p.factura.ruc }} · {{ p.factura.email }} · {{ p.factura.direccion }}</template>
+              <template v-else>Consumidor final</template>
+            </p>
             <div v-if="p.regalo" class="gift">
               <p class="gift__head">Regalo · carta a mano<template v-if="p.regalo.motivo"> · {{ p.regalo.motivo }}</template></p>
               <p><strong>Para:</strong> {{ p.regalo.para }} · <strong>De:</strong> {{ p.regalo.de }}</p>
