@@ -23,7 +23,7 @@ const tira = [DESCUENTO_PUNTOS, `${PUNTOS.length} puntos de venta en Guayas y Ma
           <li v-for="p in c.puntos" :key="p.nombre">
             <a class="place" :href="p.mapa" target="_blank" rel="noopener">
               <span class="place__name">{{ p.nombre }}</span>
-              <span class="place__map">Ver en el mapa<span class="sr-only"> (se abre en Google Maps)</span> <span aria-hidden="true">↗</span></span>
+              <span class="place__map">Mapa<span class="sr-only"> de {{ p.nombre }} (se abre en Google Maps)</span> <span aria-hidden="true">↗</span></span>
             </a>
           </li>
         </ul>
@@ -64,10 +64,10 @@ const tira = [DESCUENTO_PUNTOS, `${PUNTOS.length} puntos de venta en Guayas y Ma
 
 .where__list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 16px;
   width: 100%;
-  max-width: 1240px;
+  max-width: 1080px;
   margin: 0;
   padding: 0 var(--gutter);
   list-style: none;
