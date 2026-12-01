@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { CAJA_EVENTO, ENTREGA, ENVIO, FLAVORS, WHATSAPP } from '../data'
+import { CAJA_EVENTO, ENTREGA, ENVIO, FLAVORS, WHATSAPP, type CajaTam } from '../data'
 import ShippingBar from './ShippingBar.vue'
 
 // /pagar: tienda en 3 pasos (botellas → regalo → entrega) y pago con tarjeta por PayPhone
@@ -12,11 +12,20 @@ const libre = q.has('monto')
 const money = (n: number) => `$${n.toFixed(2).replace('.', ',')}`
 
 // Desde el 28 nov 2026 solo se vende la botella grande (Douglas)
-// y la caja para tus eventos: 12 botellas de un sabor a precio fijo con envío incluido
+// y las cajas para tus eventos (un sabor, precio fijo con envío incluido) en las tres presentaciones
+const CAJAS = [
+  { tam: '750', id: 'caja-750', ml: '750 ml', img: 'bottle' },
+  { tam: '375', id: 'caja-375', ml: '375 ml', img: 'ticket' },
+  { tam: '160', id: 'caja-160', ml: '160 ml', img: 'mini' },
+] as const
 const SIZES = [
   { id: '750', ml: '750 ml', img: 'bottle' },
-  { id: 'caja', ml: `Caja de ${CAJA_EVENTO.botellas} × 750 ml`, img: 'bottle' },
+  ...CAJAS.map((c) => ({ id: c.id, ml: `Caja de ${CAJA_EVENTO.botellas[c.tam]} × ${c.ml}`, img: c.img })),
 ] as const
+const cajaTam = ref<CajaTam>('750')
+const caja = computed(() => CAJAS.find((c) => c.tam === cajaTam.value)!)
+// Ahorro frente a comprar las botellas sueltas al PVP
+const ahorro = (tam: CajaTam) => (precios.value?.[tam] ?? 0) * CAJA_EVENTO.botellas[tam] - CAJA_EVENTO.precio
 const TAM = '750'
 
 // Tienda
@@ -30,7 +39,7 @@ function step(k: string, d: number) {
   cant[k] = Math.max(0, Math.min(99, (cant[k] || 0) + d))
 }
 const enTarjeta = (sabor: string) => cant[key(sabor, TAM)] || 0
-const precio = (tam: string) => (tam === 'caja' ? CAJA_EVENTO.precio : (precios.value?.[tam] ?? 0))
+const precio = (tam: string) => (tam.startsWith('caja-') ? CAJA_EVENTO.precio : (precios.value?.[tam] ?? 0))
 
 const items = computed(() =>
   Object.entries(cant)
@@ -47,7 +56,7 @@ const lineas = computed(() =>
     return { ...it, k: key(it.sabor, it.tam), f, ml: s.ml, img: f[s.img], sub: precio(it.tam) * it.cant }
   }),
 )
-const unidades = computed(() => items.value.reduce((t, it) => t + it.cant * (it.tam === 'caja' ? CAJA_EVENTO.botellas : 1), 0))
+const unidades = computed(() => items.value.reduce((t, it) => t + it.cant * (it.tam.startsWith('caja-') ? CAJA_EVENTO.botellas[it.tam.slice(5) as CajaTam] : 1), 0))
 const total = computed(() => lineas.value.reduce((t, l) => t + l.sub, 0))
 
 // Formulario
@@ -312,20 +321,27 @@ onBeforeUnmount(() => {
           <section id="eventos" class="evt" aria-labelledby="evt-title">
             <header class="evt__head">
               <p class="evt__kicker">Para tus eventos</p>
-              <h3 id="evt-title" class="display evt__title">Caja de {{ CAJA_EVENTO.botellas }} botellas</h3>
-              <p class="evt__sub">¿Fiesta, boda o reunión? {{ CAJA_EVENTO.botellas }} botellas de 750 ml del sabor que elijas, a {{ money(CAJA_EVENTO.precio) }} con envío incluido.</p>
-              <p class="evt__save">Te ahorras {{ money(CAJA_EVENTO.ahorro) }} por caja</p>
+              <h3 id="evt-title" class="display evt__title">Cajas a {{ money(CAJA_EVENTO.precio) }}</h3>
+              <p class="evt__sub">¿Fiesta, boda o reunión? Elige la presentación y el sabor. Envío incluido.</p>
             </header>
+            <fieldset class="evt__sizes">
+              <legend class="sr-only">Presentación de la caja</legend>
+              <label v-for="c in CAJAS" :key="c.tam" class="evt__size">
+                <input v-model="cajaTam" type="radio" name="caja" :value="c.tam" />
+                <span class="evt__size-n">{{ CAJA_EVENTO.botellas[c.tam] }} × {{ c.ml }}</span>
+                <span v-if="ahorro(c.tam) > 0" class="evt__size-save">Ahorras {{ money(ahorro(c.tam)) }}</span>
+              </label>
+            </fieldset>
             <ul class="evt__list">
-              <li v-for="f in FLAVORS" :key="f.id" class="evt__row" :class="{ 'evt__row--on': cant[key(f.id, 'caja')] }" :style="{ '--accent': f.accent }">
-                <img :src="f.bottle" alt="" width="215" height="900" loading="lazy" />
-                <span class="evt__name">{{ f.name }}<small>{{ money(CAJA_EVENTO.precio) }} la caja</small></span>
+              <li v-for="f in FLAVORS" :key="f.id" class="evt__row" :class="{ 'evt__row--on': cant[key(f.id, caja.id)] }" :style="{ '--accent': f.accent }">
+                <img :src="f[caja.img]" alt="" width="215" height="900" loading="lazy" />
+                <span class="evt__name">{{ f.name }}<small>{{ CAJA_EVENTO.botellas[caja.tam] }} × {{ caja.ml }} · {{ money(CAJA_EVENTO.precio) }}</small></span>
                 <div class="stepper">
-                  <button type="button" :aria-label="`Quitar una caja de ${f.name}`" :disabled="!cant[key(f.id, 'caja')]" @click="step(key(f.id, 'caja'), -1)">−</button>
-                  <output :aria-label="`Cajas de ${f.name} en tu pedido`">
-                    <span :key="cant[key(f.id, 'caja')] || 0" class="bump">{{ cant[key(f.id, 'caja')] || 0 }}</span>
+                  <button type="button" :aria-label="`Quitar una caja de ${f.name} ${caja.ml}`" :disabled="!cant[key(f.id, caja.id)]" @click="step(key(f.id, caja.id), -1)">−</button>
+                  <output :aria-label="`Cajas de ${f.name} ${caja.ml} en tu pedido`">
+                    <span :key="cant[key(f.id, caja.id)] || 0" class="bump">{{ cant[key(f.id, caja.id)] || 0 }}</span>
                   </output>
-                  <button type="button" :aria-label="`Agregar una caja de ${f.name}`" @click="step(key(f.id, 'caja'), 1)">+</button>
+                  <button type="button" :aria-label="`Agregar una caja de ${f.name} ${caja.ml}`" @click="step(key(f.id, caja.id), 1)">+</button>
                 </div>
               </li>
             </ul>
@@ -831,8 +847,7 @@ onBeforeUnmount(() => {
   gap: 6px;
 }
 
-.evt__kicker,
-.evt__save {
+.evt__kicker {
   margin: 0;
   font-size: 0.7rem;
   font-weight: 600;
@@ -841,14 +856,54 @@ onBeforeUnmount(() => {
   color: var(--gold);
 }
 
-.evt__save {
-  align-self: flex-start;
-  margin-top: 4px;
-  padding: 6px 12px;
-  border-radius: 999px;
+/* Presentación de la caja: tres pastillas, la elegida en dorado */
+.evt__sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.evt__size {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 16px;
+  border: 1px solid var(--cream-faint);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: border-color 0.25s, background-color 0.25s;
+}
+
+.evt__size input {
+  position: absolute;
+  opacity: 0;
+}
+
+.evt__size:has(input:checked) {
+  border-color: var(--gold);
   background: var(--gold);
   color: var(--wine-900);
-  letter-spacing: 0.12em;
+}
+
+.evt__size:has(input:focus-visible) {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.evt__size-n {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.evt__size-save {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
 }
 
 .evt__title {

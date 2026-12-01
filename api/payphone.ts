@@ -1,6 +1,6 @@
 // PayPhone, Cajita de Pagos (https://docs.payphone.app/cajita-de-pagos): el cliente paga dentro de /pagar, sin salir de la web.
 // POST { items: [{ sabor, tam, cant }], cliente, regalo?, factura? }
-//   tam: '750' (botella) o 'caja' (caja para eventos: 12 × 750 ml del sabor, precio fijo con envío incluido)
+//   tam: '750' (botella) o 'caja-750' | 'caja-375' | 'caja-160' (caja para eventos de un sabor, precio fijo con envío incluido)
 //   factura = { ruc, razon, email, direccion }: sin factura sale a consumidor final
 //   → { cajita }  compra de la tienda (el total sale de los precios guardados)
 //   regalo = { para, de, mensaje }: carta escrita a mano, gratis (ya no se pide el motivo)
@@ -55,11 +55,12 @@ export async function POST(request: Request) {
       const flavor = FLAVORS.find((f) => f.id === it.sabor)
       const tam = String(it.tam)
       const cant = Math.floor(Number(it.cant))
-      // Al público solo se vende la botella de 750 ml y la caja para eventos (Douglas, 28 nov 2026)
-      if (!flavor || (tam !== '750' && tam !== 'caja') || !(cant >= 1 && cant <= 99)) return json({ error: 'Revisa los productos del pedido.' }, 400)
-      if (tam === 'caja') {
+      // Al público: botella de 750 ml suelta o cajas para eventos en las tres presentaciones (Douglas, 1 dic 2026)
+      const caja = /^caja-(750|375|160)$/.exec(tam)?.[1] as SizeId | undefined
+      if (!flavor || (tam !== '750' && !caja) || !(cant >= 1 && cant <= 99)) return json({ error: 'Revisa los productos del pedido.' }, 400)
+      if (caja) {
         cents += CAJA_EVENTO.precio * 100 * cant
-        lineas.push(`${cant}× Caja eventos ${CAJA_EVENTO.botellas} × ${flavor.name} 750 ml`)
+        lineas.push(`${cant}× Caja eventos ${CAJA_EVENTO.botellas[caja]} × ${flavor.name} ${SIZES[caja]}`)
       } else {
         cents += Math.round(precios[tam as SizeId] * 100) * cant
         lineas.push(`${cant}× ${flavor.name} ${SIZES[tam as SizeId]}`)

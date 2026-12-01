@@ -40,13 +40,11 @@ const STAGGER = 140
             <img class="b" :src="f.bottle" :alt="`${f.name} 750 ml`" width="215" height="900" loading="lazy" />
             <img class="b b--mirror" :src="f.bottle" alt="" width="215" height="900" loading="lazy" aria-hidden="true" />
           </div>
-          <span class="flavor__ml">750 ml</span>
         </div>
 
         <div class="flavor__info">
           <h3 class="display flavor__name">{{ f.name }}</h3>
           <p class="flavor__es">{{ f.es }}</p>
-          <p class="flavor__note">{{ f.note }}</p>
           <p v-if="precio" class="flavor__price">${{ precio.toFixed(2).replace('.', ',') }} <span>· Envío gratis</span></p>
           <a class="btn flavor__buy" :href="`/pagar?sabor=${f.id}`">Comprar</a>
           <button class="flavor__recipe" type="button" @click="$emit('receta', f.id)">Ingredientes y receta</button>
@@ -57,8 +55,8 @@ const STAGGER = 140
     <!-- Cajas para eventos (Douglas, 28 nov 2026): ya no son para distribuidores -->
     <a v-reveal class="evt" href="/pagar#eventos">
       <span class="evt__kicker">Para tus eventos</span>
-      <span class="display evt__title">Caja de {{ CAJA_EVENTO.botellas }} botellas a ${{ CAJA_EVENTO.precio }}</span>
-      <span class="evt__sub">Envío incluido · Te ahorras ${{ CAJA_EVENTO.ahorro }} por caja</span>
+      <span class="display evt__title">Cajas a ${{ CAJA_EVENTO.precio }} con envío incluido</span>
+      <span class="evt__sub">{{ CAJA_EVENTO.botellas['750'] }} × 750 ml · {{ CAJA_EVENTO.botellas['375'] }} × 375 ml · {{ CAJA_EVENTO.botellas['160'] }} × 160 ml · Ahorras hasta $100</span>
       <span class="btn evt__btn">Ver cajas <span aria-hidden="true">→</span></span>
     </a>
   </section>
@@ -148,6 +146,11 @@ const STAGGER = 140
   pointer-events: none;
 }
 
+/* Precio y botones siempre a la misma altura */
+.flavor__price {
+  margin-top: auto;
+}
+
 /* Mesa brillante: el borde se funde con el fondo (sin línea) y tiene un brillo detrás de la botella */
 .flavor__table {
   position: absolute;
@@ -201,20 +204,6 @@ const STAGGER = 140
   pointer-events: none;
 }
 
-.flavor__ml {
-  position: absolute;
-  top: 30%;
-  right: 8%;
-  padding: 6px 11px;
-  border: 1px solid rgba(58, 8, 5, 0.3);
-  border-radius: 999px;
-  background: rgba(251, 246, 238, 0.75);
-  color: var(--wine-700);
-  font-size: 0.6rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-}
-
 .flavor__info {
   display: flex;
   flex: 1;
@@ -240,17 +229,6 @@ const STAGGER = 140
   font-size: 0.64rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-}
-
-.flavor__note {
-  flex: 1;
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 0.85rem;
-  line-height: 1.5;
-  text-wrap: balance;
-  color: var(--cream-dim);
-  text-wrap: pretty;
 }
 
 .flavor__price {
@@ -373,10 +351,6 @@ const STAGGER = 140
   .flavor__es {
     font-size: 0.74rem;
     letter-spacing: 0.3em;
-  }
-
-  .flavor__note {
-    font-size: 0.95rem;
   }
 }
 

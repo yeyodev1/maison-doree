@@ -78,9 +78,10 @@ const tira = [DESCUENTO_PUNTOS, `${PUNTOS.length} puntos de venta en Guayas y Ma
   flex-direction: column;
   gap: 12px;
   padding: 22px;
-  border: 1px solid var(--cream-faint);
   border-radius: 22px;
-  background: linear-gradient(180deg, rgba(244, 233, 216, 0.05), transparent 70%);
+  /* Recuadros claros sobre el fondo vino (Douglas pidió más contraste) */
+  background: var(--cream);
+  color: var(--wine-800);
 }
 
 .city__name {
@@ -89,7 +90,7 @@ const tira = [DESCUENTO_PUNTOS, `${PUNTOS.length} puntos de venta en Guayas y Ma
   font-weight: 600;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--wine-500);
 }
 
 .city__places {
@@ -109,16 +110,16 @@ const tira = [DESCUENTO_PUNTOS, `${PUNTOS.length} puntos de venta en Guayas y Ma
   min-height: 48px;
   padding: 10px 14px;
   border-radius: 14px;
-  background: rgba(244, 233, 216, 0.06);
+  background: rgba(90, 20, 16, 0.08);
   transition: background-color 0.3s var(--ease-out);
 }
 
 .place:hover {
-  background: rgba(244, 233, 216, 0.12);
+  background: rgba(90, 20, 16, 0.16);
 }
 
 .place:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--wine-700);
   outline-offset: 2px;
 }
 
@@ -132,6 +133,6 @@ const tira = [DESCUENTO_PUNTOS, `${PUNTOS.length} puntos de venta en Guayas y Ma
   font-size: 0.68rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--cream-dim);
+  color: var(--wine-700);
 }
 </style>

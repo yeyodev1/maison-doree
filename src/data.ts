@@ -83,9 +83,10 @@ export const NEW_FLAVORS = [
 export const ENVIO = 'Envío gratis a todo el Ecuador'
 export const ENTREGA = 'Entrega en 24 a 72 horas por Servientrega'
 
-// Caja para tus eventos (Douglas, 28 nov 2026): 12 botellas de 750 ml de un sabor a $200 con envío incluido.
-// Ya no es para distribuidores. "Te ahorras $100" = 12 × $25 − $200.
-export const CAJA_EVENTO = { botellas: 12, precio: 200, ahorro: 100 } as const
+// Cajas para tus eventos (Douglas, 28 nov y 1 dic 2026): un sabor por caja, $200 con envío incluido,
+// en las tres presentaciones. El ahorro se calcula con el PVP: 12 × $25 − $200 = $100.
+export const CAJA_EVENTO = { precio: 200, botellas: { '750': 12, '375': 24, '160': 48 } } as const
+export type CajaTam = keyof typeof CAJA_EVENTO.botellas
 
 // Puntos de venta (Douglas, 28 nov 2026), agrupados por ciudad en el orden en que los mandó
 export const PUNTOS = [

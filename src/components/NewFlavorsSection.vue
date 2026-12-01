@@ -15,15 +15,11 @@ defineEmits<{ receta: [id: string] }>()
       <article v-for="f in NEW_FLAVORS" :key="f.id" class="card">
         <div class="card__media">
           <img v-reveal="'zoom'" :src="f.image" :alt="`${f.name}, ${f.es}`" loading="lazy" width="1600" height="2400" />
-
-          <!-- Sello sutil de nuevo sabor (fijo, sin girar) -->
-          <span v-reveal:400 class="seal">Nuevo sabor</span>
         </div>
 
         <div v-reveal:150 class="card__body">
           <h3 class="display card__name">{{ f.name }}</h3>
           <p class="card__es">{{ f.es }}</p>
-          <p class="card__note">{{ f.note }}</p>
           <button class="card__recipe" type="button" @click="$emit('receta', f.id)">Ingredientes y receta</button>
         </div>
       </article>
@@ -84,22 +80,6 @@ defineEmits<{ receta: [id: string] }>()
   transform: scale(1.03);
 }
 
-.seal {
-  position: absolute;
-  top: 30%;
-  right: clamp(12px, 2vw, 22px);
-  padding: 7px 14px;
-  border: 1px solid rgba(58, 8, 5, 0.35);
-  border-radius: 999px;
-  background: rgba(251, 246, 238, 0.75);
-  backdrop-filter: blur(4px);
-  color: var(--wine-700);
-  font-size: 0.64rem;
-  font-weight: 600;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-}
-
 .card__body {
   padding-top: 26px;
   text-align: center;
@@ -134,12 +114,6 @@ defineEmits<{ receta: [id: string] }>()
 .card__recipe:hover {
   color: var(--cream);
   text-decoration-color: currentColor;
-}
-
-.card__note {
-  margin: 0;
-  font-family: var(--font-sans);
-  color: var(--cream-dim);
 }
 
 @media (max-width: 760px) {
