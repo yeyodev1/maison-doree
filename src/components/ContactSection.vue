@@ -78,6 +78,7 @@ async function submit() {
         </button>
         <p class="contact__status" role="status">
           <template v-if="status === 'ok'">Gracias. Te escribiremos muy pronto.</template>
+          <template v-else-if="status === 'idle'">Al enviar autorizas que usemos tus datos para contactarte, según nuestra <a href="/condiciones#privacidad">política de privacidad</a>.</template>
           <template v-else-if="status === 'error'">No pudimos enviar tu mensaje. Escríbenos por WhatsApp.</template>
         </p>
       </div>
@@ -180,6 +181,12 @@ async function submit() {
   margin: 0;
   font-family: var(--font-sans);
   color: var(--cream-dim);
+}
+
+.contact__status a {
+  color: var(--cream);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 @media (max-width: 640px) {

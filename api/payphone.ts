@@ -9,7 +9,7 @@
 //   PayPhone solo la abre en el "Dominio Web" registrado en su app de Developer.
 // GET ?id=&clientTransactionId=                    → estado del pago (confirma; PayPhone reversa si no se confirma en 5 min)
 //   PayPhone vuelve a la "URL de Respuesta" de su app (debe ser <dominio>/pay-response).
-import { CAJA_EVENTO, FLAVORS } from '../src/data.js'
+import { CAJA_EVENTO, FLAVORS, TERMINOS_VERSION } from '../src/data.js'
 import { SIZES, TX_ID, guardarPedido, json, leerPedido, leerPrecios, type Factura, type Pedido, type Regalo, type SizeId } from './_lib.js'
 
 const CONFIRM = 'https://paymentbox.payphonetodoesposible.com/api/confirm'
@@ -67,6 +67,8 @@ export async function POST(request: Request) {
       }
     }
     if (!lineas.length) return json({ error: 'Agrega al menos una botella.' }, 400)
+    // El cliente debe aceptar la versión vigente de /condiciones; queda guardada en el pedido
+    if (body.acepta !== TERMINOS_VERSION) return json({ error: 'Acepta los términos y condiciones y la autorización de datos para continuar.' }, 400)
     if (!cliente.nombre || !cliente.telefono || !cliente.direccion) return json({ error: 'Completa nombre, teléfono (ej. 0991234567) y dirección de entrega.' }, 400)
     detalle = lineas.join(', ')
     if (body.regalo) {
@@ -92,7 +94,7 @@ export async function POST(request: Request) {
   const { token, storeId } = auth()
   const base = Math.round(cents / (1 + IVA))
   const id = `MD-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`
-  await guardarPedido({ id, fecha: new Date().toISOString(), estado: 'Pendiente', total: cents / 100, detalle, cliente, ...(regalo && { regalo }), ...(factura && { factura }) })
+  await guardarPedido({ id, fecha: new Date().toISOString(), estado: 'Pendiente', total: cents / 100, detalle, cliente, ...(regalo && { regalo }), ...(factura && { factura }), ...(Array.isArray(body.items) && { acepto: { version: TERMINOS_VERSION, fecha: new Date().toISOString() } }) })
   return json({
     cajita: {
       token,

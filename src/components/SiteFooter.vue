@@ -14,12 +14,12 @@ const TERMS = [
     body: 'Disfruta Maison Dorée con moderación. No conduzcas después de beber. Prohibida la venta a menores de 18 años. El consumo excesivo de alcohol es perjudicial para la salud.',
   },
   {
-    title: 'Uso del sitio',
-    body: 'Los contenidos de este sitio tienen fines informativos. Los precios, presentaciones y disponibilidad pueden cambiar sin previo aviso y se confirman al momento de cada pedido.',
+    title: 'Compras y envíos',
+    body: 'Precios con IVA incluido. Pago con tarjeta por PayPhone, envío gratis por Servientrega en 24 a 72 horas. Puedes cancelar antes del envío y devolver botellas selladas dentro de 3 días.',
   },
   {
     title: 'Privacidad',
-    body: 'Los datos que nos compartes en el formulario de contacto se usan únicamente para responder tu solicitud. No los vendemos ni los compartimos con terceros.',
+    body: 'Usamos tus datos solo para procesar, facturar y entregar tu pedido o responder tu solicitud, según la Ley Orgánica de Protección de Datos Personales. No los vendemos.',
   },
   {
     title: 'Propiedad intelectual',
@@ -27,7 +27,7 @@ const TERMS = [
   },
   {
     title: 'Contacto legal',
-    body: 'Para cualquier consulta sobre estas condiciones escríbenos por WhatsApp o a través del formulario de puntos de venta.',
+    body: 'Escríbenos a maisondoreeliqueur@gmail.com o por WhatsApp. MAISON DORÉE S.A.S. · RUC 0993409413001.',
   },
 ]
 
@@ -41,6 +41,7 @@ const year = new Date().getFullYear()
         <p v-reveal class="foot__eyebrow">Maison Dorée</p>
         <h2 id="terms-title" v-reveal:100 class="display terms__title"><span>Condiciones</span> <span>de uso</span></h2>
         <p v-reveal:200 class="terms__lead">Lo que necesitas saber antes de servir la primera copa.</p>
+        <a v-reveal:300 class="terms__link" href="/condiciones">Términos de compra y privacidad completos →</a>
       </div>
 
       <ol class="terms__list">
@@ -141,6 +142,15 @@ const year = new Date().getFullYear()
   line-height: 1.9;
   font-size: 0.78rem;
   color: var(--f-muted);
+}
+
+.terms__link {
+  display: inline-block;
+  margin-top: 22px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .terms__list {
@@ -251,13 +261,31 @@ const year = new Date().getFullYear()
     grid-template-columns: 1fr;
   }
 
-  .terms__list {
+  .terms__link {
+  display: inline-block;
+  margin-top: 22px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.terms__list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 760px) {
-  .terms__list {
+  .terms__link {
+  display: inline-block;
+  margin-top: 22px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.terms__list {
     grid-template-columns: 1fr;
     gap: 32px;
   }

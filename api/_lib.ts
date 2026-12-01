@@ -51,6 +51,7 @@ export interface Pedido {
   cliente: { nombre?: string; telefono?: string; email?: string; direccion?: string; ciudad?: string }
   regalo?: Regalo // carta escrita a mano (gratis)
   factura?: Factura // sin esto, consumidor final
+  acepto?: { version: string; fecha: string } // términos y autorización de datos (/condiciones)
   entrega?: Entrega
   guia?: string // número de guía de Servientrega
   autorizacion?: string

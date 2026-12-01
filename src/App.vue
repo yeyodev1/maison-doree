@@ -16,6 +16,7 @@ import ReviewsSection from './components/ReviewsSection.vue'
 import FlavorSheet, { type SheetFlavor } from './components/FlavorSheet.vue'
 import PagosPage from './components/PagosPage.vue'
 import AdminPage from './components/AdminPage.vue'
+import LegalPage from './components/LegalPage.vue'
 
 const path = location.pathname.replace(/\/+$/, '')
 // /pagar (tienda), /pay-response (PayPhone) y /admin (precios y pedidos), ver api/
@@ -41,6 +42,8 @@ function receta(id: string) {
   <PagosPage v-if="pagos" :respuesta="path === '/pay-response'" />
 
   <AdminPage v-else-if="path === '/admin'" />
+
+  <LegalPage v-else-if="path === '/condiciones'" />
 
   <template v-else>
   <ShippingBar />

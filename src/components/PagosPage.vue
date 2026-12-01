@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { CAJA_EVENTO, ENTREGA, ENVIO, FLAVORS, WHATSAPP, type CajaTam } from '../data'
+import { CAJA_EVENTO, ENTREGA, ENVIO, FLAVORS, TERMINOS_VERSION, WHATSAPP, type CajaTam } from '../data'
 import ShippingBar from './ShippingBar.vue'
 
 // /pagar: tienda en 3 pasos (botellas → regalo → entrega) y pago con tarjeta por PayPhone
@@ -68,6 +68,8 @@ const esRegalo = ref(q.has('regalo'))
 const regalo = reactive({ para: '', de: '', motivo: '', mensaje: '' })
 // Facturación (Douglas, 28 nov 2026): consumidor final o factura con cédula/RUC
 const conFactura = ref(false)
+// Aceptación de términos y autorización de datos: obligatoria antes de pagar (Douglas, 1 dic 2026)
+const acepta = ref(false)
 const factura = reactive({ ruc: '', razon: '', email: '', direccion: '' })
 const enviando = ref(false)
 const error = ref('')
@@ -141,7 +143,7 @@ async function pagar() {
     const res = await fetch('/api/payphone', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(libre ? { monto: monto.value, concepto: concepto.value, cliente } : { items: items.value, cliente, ...(esRegalo.value && { regalo }), ...(conFactura.value && { factura }) }),
+      body: JSON.stringify(libre ? { monto: monto.value, concepto: concepto.value, cliente } : { items: items.value, cliente, acepta: acepta.value && TERMINOS_VERSION, ...(esRegalo.value && { regalo }), ...(conFactura.value && { factura }) }),
     })
     const data = await res.json()
     if (!res.ok || !data.cajita) throw new Error(data.error || 'No pudimos iniciar el pago.')
@@ -465,6 +467,16 @@ onBeforeUnmount(() => {
             </div>
             </Transition>
           </fieldset>
+
+          <label class="accept">
+            <input v-model="acepta" type="checkbox" required />
+            <span>
+              Declaro ser mayor de 18 años, acepto los
+              <a href="/condiciones#terminos" target="_blank" rel="noopener">términos y condiciones de compra</a>
+              y autorizo a Maison Dorée a tratar mis datos personales (y los de quien recibe) para procesar, facturar y entregar mi pedido, según la
+              <a href="/condiciones#privacidad" target="_blank" rel="noopener">política de privacidad</a>.
+            </span>
+          </label>
         </section>
 
         <!-- Paso 4: Cajita de Pagos de PayPhone -->
@@ -963,6 +975,38 @@ onBeforeUnmount(() => {
 
 .evt__row .stepper {
   gap: 6px;
+}
+
+/* Paso 3: aceptación de términos */
+.accept {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--cream-faint);
+  border-radius: 16px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--cream-dim);
+  cursor: pointer;
+}
+
+.accept:has(input:checked) {
+  border-color: var(--gold);
+}
+
+.accept input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--gold);
+}
+
+.accept a {
+  color: var(--cream);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* Paso 3: facturación */

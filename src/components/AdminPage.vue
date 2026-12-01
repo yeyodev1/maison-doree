@@ -12,6 +12,7 @@ interface Pedido {
   cliente: { nombre?: string; telefono?: string; email?: string; direccion?: string; ciudad?: string }
   regalo?: { para: string; de: string; motivo: string; mensaje: string }
   factura?: { ruc: string; razon: string; email: string; direccion: string }
+  acepto?: { version: string; fecha: string }
   entrega?: (typeof ENTREGAS)[number]
   guia?: string
   autorizacion?: string
@@ -215,6 +216,7 @@ onBeforeUnmount(() => {
               <template v-if="p.factura">{{ p.factura.razon }} · {{ p.factura.ruc }} · {{ p.factura.email }} · {{ p.factura.direccion }}</template>
               <template v-else>Consumidor final</template>
             </p>
+            <p v-if="p.acepto" class="order__client">Aceptó términos y autorización de datos (versión {{ p.acepto.version }}) el {{ new Date(p.acepto.fecha).toLocaleString('es-EC') }}</p>
             <div v-if="p.regalo" class="gift">
               <p class="gift__head">Regalo · carta a mano<template v-if="p.regalo.motivo"> · {{ p.regalo.motivo }}</template></p>
               <p><strong>Para:</strong> {{ p.regalo.para }} · <strong>De:</strong> {{ p.regalo.de }}</p>

@@ -101,6 +101,9 @@ export const PUNTOS = [
   { nombre: 'Hornito Rosa', ciudad: 'Portoviejo', mapa: 'https://maps.app.goo.gl/xDuc1H9n1zrpA4yD7' },
   { nombre: 'Montuvio', ciudad: 'Portoviejo', mapa: 'https://maps.app.goo.gl/c9Kr6bzCfriJgBZX6' },
 ] as const
+// Versión de /condiciones (términos y privacidad) que acepta cada comprador; súbela si cambia el texto de fondo
+export const TERMINOS_VERSION = '2026-12-01'
+
 export const DESCUENTO_PUNTOS = 'Descuento del 20% en todos nuestros puntos de venta'
 
 export const MOTIVOS = [
