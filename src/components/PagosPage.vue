@@ -25,7 +25,6 @@ const SIZES = [
 const cajaTam = ref<CajaTam>('750')
 const caja = computed(() => CAJAS.find((c) => c.tam === cajaTam.value)!)
 // Ahorro frente a comprar las botellas sueltas al PVP
-const ahorro = (tam: CajaTam) => (precios.value?.[tam] ?? 0) * CAJA_EVENTO.botellas[tam] - CAJA_EVENTO.precio
 const TAM = '750'
 
 // Tienda
@@ -331,7 +330,7 @@ onBeforeUnmount(() => {
               <label v-for="c in CAJAS" :key="c.tam" class="evt__size">
                 <input v-model="cajaTam" type="radio" name="caja" :value="c.tam" />
                 <span class="evt__size-n">{{ CAJA_EVENTO.botellas[c.tam] }} × {{ c.ml }}</span>
-                <span v-if="ahorro(c.tam) > 0" class="evt__size-save">Ahorras {{ money(ahorro(c.tam)) }}</span>
+                <span class="evt__size-save">Ahorras {{ money(CAJA_EVENTO.ahorro) }}</span>
               </label>
             </fieldset>
             <ul class="evt__list">

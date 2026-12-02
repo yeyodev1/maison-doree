@@ -56,7 +56,7 @@ const STAGGER = 140
     <a v-reveal class="evt" href="/pagar#eventos">
       <span class="evt__kicker">Para tus eventos</span>
       <span class="display evt__title">Cajas a ${{ CAJA_EVENTO.precio }} con envío incluido</span>
-      <span class="evt__sub">{{ CAJA_EVENTO.botellas['750'] }} × 750 ml · {{ CAJA_EVENTO.botellas['375'] }} × 375 ml · {{ CAJA_EVENTO.botellas['160'] }} × 160 ml · Ahorras hasta $100</span>
+      <span class="evt__sub">{{ CAJA_EVENTO.botellas['750'] }} × 750 ml · {{ CAJA_EVENTO.botellas['375'] }} × 375 ml · {{ CAJA_EVENTO.botellas['160'] }} × 160 ml · Ahorras ${{ CAJA_EVENTO.ahorro }} por caja</span>
       <span class="btn evt__btn">Ver cajas <span aria-hidden="true">→</span></span>
     </a>
   </section>
@@ -289,15 +289,16 @@ const STAGGER = 140
   max-width: 720px;
   margin: clamp(56px, 9vh, 96px) auto 0;
   padding: clamp(24px, 4vw, 40px);
-  border: 1px solid rgba(201, 162, 74, 0.4);
   border-radius: 28px;
-  background: radial-gradient(80% 120% at 50% 0%, rgba(201, 162, 74, 0.16), transparent 65%);
+  /* recuadro claro como los puntos de venta (Douglas pidió que resalte) */
+  background: var(--cream);
+  color: var(--wine-800);
   text-align: center;
-  transition: border-color 0.4s var(--ease-out);
+  transition: translate 0.4s var(--ease-out);
 }
 
 .evt:hover {
-  border-color: var(--gold);
+  translate: 0 -3px;
 }
 
 .evt:focus-visible {
@@ -310,7 +311,7 @@ const STAGGER = 140
   font-weight: 600;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--wine-500);
 }
 
 .evt__title {
@@ -319,7 +320,7 @@ const STAGGER = 140
 }
 
 .evt__sub {
-  color: var(--cream-dim);
+  color: var(--wine-700);
   font-size: 0.95rem;
 }
 
@@ -328,6 +329,14 @@ const STAGGER = 140
   margin-top: 6px;
   padding: 0 24px;
   font-size: 0.72rem;
+  border-color: var(--wine-800);
+  background: var(--wine-800);
+  color: var(--cream);
+}
+
+.evt:hover .evt__btn {
+  background: transparent;
+  color: var(--wine-800);
 }
 
 /* Tablet */

@@ -4,7 +4,7 @@ import ShippingBar from './ShippingBar.vue'
 
 // Puntos de venta (Douglas, 28 nov 2026), agrupados por ciudad
 const ciudades = [...new Set(PUNTOS.map((p) => p.ciudad))].map((ciudad) => ({ ciudad, puntos: PUNTOS.filter((p) => p.ciudad === ciudad) }))
-const tira = [DESCUENTO_PUNTOS, `${PUNTOS.length} puntos de venta en Guayas y Manabí`]
+const tira = [DESCUENTO_PUNTOS]
 </script>
 
 <template>
