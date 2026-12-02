@@ -499,7 +499,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Resumen: columna fija en computadora, barra abajo en el celular -->
-      <aside class="sum" :class="{ 'sum--open': verPedido }" aria-labelledby="sum-title">
+      <aside class="sum" :class="{ 'sum--open': verPedido, 'sum--pago': paso === 4 }" aria-labelledby="sum-title">
         <div class="sum__top">
           <h2 id="sum-title" class="sum__title">Resumen</h2>
           <button type="button" class="sum__toggle" :aria-expanded="verPedido" aria-controls="sum-detalle" @click="verPedido = !verPedido">
@@ -1307,13 +1307,39 @@ onBeforeUnmount(() => {
   bottom: 0;
   z-index: 5;
   display: flex;
-  flex-direction: column;
-  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   margin: 0 calc(var(--gutter) * -1);
-  padding: 16px var(--gutter) max(16px, env(safe-area-inset-bottom, 0px));
+  padding: 10px var(--gutter) max(10px, env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--cream-faint);
   background: color-mix(in srgb, var(--wine-950) 92%, transparent);
   backdrop-filter: blur(14px);
+}
+
+.sum__detail,
+.sum__btn,
+.sum__perks {
+  flex-basis: 100%;
+}
+
+/* en el celular el título sobra: queda para lectores de pantalla */
+.sum__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* al pagar, la barra deja de flotar para no tapar el recuadro de PayPhone */
+.sum--pago {
+  position: static;
+}
+
+.sum--pago .sum__hint {
+  display: none;
 }
 
 .sum__top {
@@ -1453,6 +1479,8 @@ onBeforeUnmount(() => {
 }
 
 .sum__total {
+  order: -1;
+  flex: 1;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -1471,7 +1499,7 @@ onBeforeUnmount(() => {
 
 .sum__total strong {
   font-family: var(--font-display);
-  font-size: 1.7rem;
+  font-size: 1.35rem;
   font-weight: 400;
 }
 
@@ -1515,9 +1543,13 @@ onBeforeUnmount(() => {
   }
 
   .sum {
+    position: sticky;
     top: 24px;
     bottom: auto;
     flex: 0 0 360px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
     margin: 0;
     padding: 26px;
     border: 1px solid var(--cream-faint);
@@ -1528,6 +1560,27 @@ onBeforeUnmount(() => {
 
   .sum__toggle {
     display: none;
+  }
+
+  .sum__title {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .sum__total {
+    order: 0;
+    flex: none;
+  }
+
+  .sum__total strong {
+    font-size: 1.7rem;
+  }
+
+  .sum--pago .sum__hint {
+    display: block;
   }
 
   .sum__detail,
