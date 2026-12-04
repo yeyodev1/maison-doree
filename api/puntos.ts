@@ -23,7 +23,7 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  if (!esAdmin(request)) return json({ error: 'Inicia sesión.' }, 401)
+  if (!(await esAdmin(request))) return json({ error: 'Inicia sesión.' }, 401)
   const body = (await request.json().catch(() => ({}))) as { puntos?: unknown }
   if (!Array.isArray(body.puntos) || body.puntos.length > 200) return json({ error: 'Lista inválida.' }, 400)
   const puntos: Punto[] = []

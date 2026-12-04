@@ -1,5 +1,5 @@
 // Compartido por las funciones de /api (el "_" hace que Vercel no lo publique como ruta)
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { del, get, list, put } from '@vercel/blob'
 
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -96,27 +96,60 @@ export async function listarPedidos(): Promise<Pedido[]> {
   return pedidos.filter((p): p is Pedido => !!p).sort((a, b) => b.fecha.localeCompare(a.fecha))
 }
 
-// Sesión del panel: cookie firmada con ADMIN_SECRET, dura 12 h
-const COOKIE = 'md_admin'
-const firma = (exp: string) => createHmac('sha256', process.env.ADMIN_SECRET ?? '').update(exp).digest('hex')
+// Usuarios del panel: config/usuarios.json con contraseña cifrada (scrypt + sal).
+// Mientras la lista no exista, entra solo el de las variables ADMIN_EMAIL / ADMIN_PASSWORD de Vercel;
+// la primera vez que se cambia una contraseña o se agrega alguien, ese usuario pasa a la lista.
+export interface Usuario {
+  email: string
+  nombre: string
+  sal: string
+  hash: string
+  creado: string
+}
+export const MIN_CLAVE = 8
+export const normalizarEmail = (v: unknown) => String(v ?? '').trim().toLowerCase().slice(0, 120)
+export function cifrar(clave: string, sal = randomBytes(16).toString('hex')) {
+  return { sal, hash: scryptSync(clave, sal, 32).toString('hex') }
+}
+console.assert(cifrar('x', 'ab').hash === cifrar('x', 'ab').hash && cifrar('x', 'ab').hash !== cifrar('y', 'ab').hash)
 
-export function cookieSesion() {
+export async function leerUsuarios(): Promise<Usuario[]> {
+  const guardados = await leer<Usuario[]>('config/usuarios.json')
+  if (guardados?.length) return guardados
+  const email = normalizarEmail(process.env.ADMIN_EMAIL)
+  const clave = process.env.ADMIN_PASSWORD ?? ''
+  return email && clave ? [{ email, nombre: 'Administrador', ...cifrar(clave, 'env'), creado: new Date(0).toISOString() }] : []
+}
+export const guardarUsuarios = (u: Usuario[]) => guardar('config/usuarios.json', u)
+
+const igual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+export const claveOk = (u: Usuario, clave: unknown) => igual(cifrar(String(clave ?? ''), u.sal).hash, u.hash)
+
+export async function credencialesOk(email: unknown, clave: unknown) {
+  const u = (await leerUsuarios()).find((x) => x.email === normalizarEmail(email))
+  return u && claveOk(u, clave) ? u : null
+}
+
+// Sesión del panel: cookie firmada con ADMIN_SECRET, dura 12 h. Lleva el correo y un trozo del hash de la
+// contraseña: si se cambia la contraseña o se elimina el usuario, sus sesiones dejan de valer.
+const COOKIE = 'md_admin'
+const firma = (datos: string) => createHmac('sha256', process.env.ADMIN_SECRET ?? '').update(datos).digest('hex')
+const b64 = (s: string) => Buffer.from(s).toString('base64url')
+
+export function cookieSesion(u: Usuario) {
   const exp = String(Date.now() + 12 * 3600_000)
-  return `${COOKIE}=${exp}.${firma(exp)}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=43200`
+  return `${COOKIE}=${exp}.${b64(u.email)}.${firma(`${exp}.${u.email}.${u.hash.slice(0, 16)}`)}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=43200`
 }
 export const cookieSalir = `${COOKIE}=; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=0`
 
-const igual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
-
-export function esAdmin(request: Request) {
-  if (!process.env.ADMIN_SECRET) return false
+// El usuario con sesión válida, o null
+export async function sesion(request: Request): Promise<Usuario | null> {
+  if (!process.env.ADMIN_SECRET) return null
   const valor = request.headers.get('cookie')?.match(new RegExp(`${COOKIE}=([^;]+)`))?.[1] ?? ''
-  const [exp = '', sig = ''] = valor.split('.')
-  return Number(exp) > Date.now() && igual(sig, firma(exp))
+  const [exp = '', correo = '', sig = ''] = valor.split('.')
+  if (!(Number(exp) > Date.now()) || !correo || !sig) return null
+  const email = Buffer.from(correo, 'base64url').toString()
+  const u = (await leerUsuarios()).find((x) => x.email === email)
+  return u && igual(sig, firma(`${exp}.${u.email}.${u.hash.slice(0, 16)}`)) ? u : null
 }
-
-export function credencialesOk(email: unknown, password: unknown) {
-  const e = process.env.ADMIN_EMAIL ?? ''
-  const p = process.env.ADMIN_PASSWORD ?? ''
-  return !!e && !!p && igual(String(email ?? '').trim().toLowerCase(), e.toLowerCase()) && igual(String(password ?? ''), p)
-}
+export const esAdmin = async (request: Request) => !!(await sesion(request))

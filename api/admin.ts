@@ -3,11 +3,12 @@ import { ENTREGAS, TX_ID, cookieSalir, cookieSesion, credencialesOk, esAdmin, gu
 
 export async function POST(request: Request) {
   const { email, password } = (await request.json().catch(() => ({}))) as Record<string, unknown>
-  if (!credencialesOk(email, password)) {
+  const u = await credencialesOk(email, password)
+  if (!u) {
     await new Promise((r) => setTimeout(r, 800)) // frena intentos a ciegas
     return json({ error: 'Correo o contraseña incorrectos.' }, 401)
   }
-  return json({ ok: true }, 200, { 'Set-Cookie': cookieSesion() })
+  return json({ ok: true }, 200, { 'Set-Cookie': cookieSesion(u) })
 }
 
 export async function DELETE() {
@@ -15,13 +16,13 @@ export async function DELETE() {
 }
 
 export async function GET(request: Request) {
-  if (!esAdmin(request)) return json({ error: 'Inicia sesión.' }, 401)
+  if (!(await esAdmin(request))) return json({ error: 'Inicia sesión.' }, 401)
   return json(await listarPedidos())
 }
 
 // PATCH { id, entrega, guia }: estado de entrega del pedido (para quien arma la caja y escribe la carta)
 export async function PATCH(request: Request) {
-  if (!esAdmin(request)) return json({ error: 'Inicia sesión.' }, 401)
+  if (!(await esAdmin(request))) return json({ error: 'Inicia sesión.' }, 401)
   const { id, entrega, guia } = (await request.json().catch(() => ({}))) as Record<string, unknown>
   if (!TX_ID.test(String(id)) || !ENTREGAS.includes(entrega as Entrega)) return json({ error: 'Datos inválidos.' }, 400)
   const p = await leerPedido(String(id))

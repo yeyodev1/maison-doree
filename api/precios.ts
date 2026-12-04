@@ -6,7 +6,7 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  if (!esAdmin(request)) return json({ error: 'Inicia sesión.' }, 401)
+  if (!(await esAdmin(request))) return json({ error: 'Inicia sesión.' }, 401)
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const precios = {} as Precios
   for (const id of Object.keys(SIZES) as SizeId[]) {

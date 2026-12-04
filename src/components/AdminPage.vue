@@ -44,6 +44,7 @@ const SECCIONES = [
   { id: 'resenas', label: 'Reseñas' },
   { id: 'puntos', label: 'Puntos de venta' },
   { id: 'precios', label: 'Precios' },
+  { id: 'usuarios', label: 'Usuarios' },
 ] as const
 const seccion = ref<(typeof SECCIONES)[number]['id']>('pedidos')
 
@@ -128,6 +129,9 @@ async function cargar() {
   if (!conteo.value.atender) filtro.value = conteo.value.preparados ? 'preparados' : 'pagados'
   Object.assign(precios, await fetch('/api/precios').then((r) => r.json()))
   puntos.value = await fetch('/api/puntos').then((r) => r.json())
+  const u = await fetch('/api/usuarios').then((r) => r.json())
+  yo.value = u.yo
+  usuarios.value = u.usuarios
 }
 
 async function entrar() {
@@ -213,6 +217,69 @@ async function eliminarPunto(i: number) {
   await guardarPuntos(puntos.value.filter((_, j) => j !== i), `${p.nombre} eliminado`)
 }
 
+// Usuarios del panel y cambio de contraseña (api/usuarios.ts)
+interface UsuarioPanel {
+  email: string
+  nombre: string
+  creado: string
+}
+const MIN_CLAVE = 8
+const yo = ref<UsuarioPanel | null>(null)
+const usuarios = ref<UsuarioPanel[]>([])
+const cambio = reactive({ actual: '', nueva: '', repetir: '' })
+const nuevoUsuario = reactive({ nombre: '', email: '', clave: '' })
+const errorUsuarios = ref('')
+async function apiUsuarios(method: string, body?: unknown, query = '') {
+  errorUsuarios.value = ''
+  cargando.value = true
+  const res = await fetch(`/api/usuarios${query}`, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+  cargando.value = false
+  const data = await res.json().catch(() => ({}))
+  if (res.status === 401) sesion.value = false
+  if (!res.ok) {
+    errorUsuarios.value = data.error || 'No se pudo guardar.'
+    anunciar(errorUsuarios.value)
+    return null
+  }
+  if (data.usuarios) usuarios.value = data.usuarios
+  return data
+}
+async function cambiarClave() {
+  errorUsuarios.value = ''
+  if (cambio.nueva !== cambio.repetir) {
+    errorUsuarios.value = 'La contraseña nueva no coincide en los dos campos.'
+    return
+  }
+  if (!(await confirmar({ titulo: '¿Cambiar tu contraseña?', texto: 'Desde ahora entras con la nueva. Se cierran tus sesiones abiertas en otros equipos.', boton: 'Sí, cambiar' }))) return
+  if (await apiUsuarios('PATCH', { email: yo.value?.email, actual: cambio.actual, clave: cambio.nueva })) {
+    Object.assign(cambio, { actual: '', nueva: '', repetir: '' })
+    anunciar('Contraseña cambiada')
+  }
+}
+async function agregarUsuario() {
+  const { nombre, email } = nuevoUsuario
+  if (!(await confirmar({ titulo: `¿Dar acceso a ${nombre.trim()}?`, texto: `Podrá entrar al panel con ${email.trim()} y ver pedidos, datos de clientes y cambiar todo lo del panel.`, boton: 'Sí, dar acceso' }))) return
+  if (await apiUsuarios('POST', nuevoUsuario)) {
+    Object.assign(nuevoUsuario, { nombre: '', email: '', clave: '' })
+    anunciar(`${nombre.trim()} ya puede entrar`)
+  }
+}
+async function restablecer(u: UsuarioPanel) {
+  const ok = await confirmar({
+    titulo: `Nueva contraseña para ${u.nombre}`,
+    texto: `Escribe la contraseña nueva de ${u.email} (mínimo ${MIN_CLAVE} caracteres) y pásasela. Se cierran sus sesiones abiertas.`,
+    boton: 'Guardar contraseña',
+    campo: { label: 'Contraseña nueva', tipo: 'password', min: MIN_CLAVE },
+  })
+  const clave = dialogo.valor
+  dialogo.valor = ''
+  if (ok && (await apiUsuarios('PATCH', { email: u.email, clave }))) anunciar(`Contraseña de ${u.nombre} cambiada`)
+}
+async function eliminarUsuario(u: UsuarioPanel) {
+  if (!(await confirmar({ titulo: `¿Quitar el acceso a ${u.nombre}?`, texto: `${u.email} ya no podrá entrar al panel. Si tiene una sesión abierta, se cierra.`, boton: 'Sí, quitar acceso' }))) return
+  if (await apiUsuarios('DELETE', undefined, `?email=${encodeURIComponent(u.email)}`)) anunciar(`${u.nombre} ya no tiene acceso`)
+}
+
 // Avance de cada pedido: quien arma la caja y escribe la carta lo va marcando
 const guardando = ref('')
 async function mover(p: Pedido, destino: Entrega) {
@@ -225,14 +292,14 @@ async function mover(p: Pedido, destino: Entrega) {
     : destino === 'Carta lista'
       ? { titulo: '¿Pedido preparado?', texto: `Confirma que el pedido de ${quien} está empacado en el papel kraft${p.regalo ? ' y con la carta escrita a mano' : ''}. Pasa a «Por despachar».`, boton: 'Sí, está preparado' }
       : destino === 'Enviado'
-        ? { titulo: '¿Lo despachaste?', texto: `Escribe el número de guía de Servientrega del pedido de ${quien}. Así puedes avisarle por WhatsApp.`, boton: 'Sí, despachado', guia: p.guia ?? '' }
+        ? { titulo: '¿Lo despachaste?', texto: `Escribe el número de guía de Servientrega del pedido de ${quien}. Así puedes avisarle por WhatsApp.`, boton: 'Sí, despachado', campo: { label: 'Guía Servientrega (opcional)', valor: p.guia ?? '', placeholder: 'N.º de guía' } }
         : destino === 'Entregado'
           ? { titulo: '¿Ya lo recibió?', texto: `Marca el pedido de ${quien} como entregado solo si Servientrega o el cliente lo confirmaron.`, boton: 'Sí, entregado' }
           : { titulo: '¿Marcar como sin atender?', texto: `El pedido de ${quien} vuelve al inicio.`, boton: 'Marcar sin atender' }
   if (!(await confirmar(opciones))) return
   const antes = { entrega: p.entrega, guia: p.guia }
   p.entrega = destino
-  if (opciones.guia !== undefined) p.guia = dialogo.guia.trim() || undefined
+  if (opciones.campo) p.guia = dialogo.valor.trim().slice(0, 40) || undefined
   guardando.value = p.id
   const res = await fetch('/api/admin', {
     method: 'PATCH',
@@ -297,13 +364,14 @@ interface Confirmar {
   titulo: string
   texto: string
   boton: string
-  guia?: string
+  // Un campo opcional dentro del aviso (guía de Servientrega, contraseña nueva…)
+  campo?: { label: string; valor?: string; placeholder?: string; tipo?: 'text' | 'password'; min?: number }
 }
 const confirmEl = ref<HTMLDialogElement>()
-const dialogo = reactive({ titulo: '', texto: '', boton: '', conGuia: false, guia: '' })
+const dialogo = reactive({ titulo: '', texto: '', boton: '', campo: null as Confirmar['campo'] | null, valor: '' })
 let resolver: ((ok: boolean) => void) | null = null
 async function confirmar(o: Confirmar) {
-  Object.assign(dialogo, { titulo: o.titulo, texto: o.texto, boton: o.boton, conGuia: o.guia !== undefined, guia: o.guia ?? '' })
+  Object.assign(dialogo, { titulo: o.titulo, texto: o.texto, boton: o.boton, campo: o.campo ?? null, valor: o.campo?.valor ?? '' })
   await nextTick() // el campo de guía y el autofocus deben existir antes de showModal()
   confirmEl.value!.returnValue = ''
   confirmEl.value!.showModal()
@@ -366,7 +434,8 @@ onBeforeUnmount(() => {
           <svg v-if="s.id === 'pedidos'" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zm0 0v10l9 4 9-4V7M12 11v10" /></svg>
           <svg v-else-if="s.id === 'resenas'" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></svg>
           <svg v-else-if="s.id === 'puntos'" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
-          <svg v-else aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z" /><circle cx="7.5" cy="8.5" r="1.5" /></svg>
+          <svg v-else-if="s.id === 'precios'" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z" /><circle cx="7.5" cy="8.5" r="1.5" /></svg>
+          <svg v-else aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.6.8 2.6 2.6 3 5.2" /></svg>
           <span>{{ s.label }}</span>
           <span v-if="s.id === 'pedidos' && conteo.atender" class="side__count">
             {{ conteo.atender }}<span class="sr"> sin atender</span>
@@ -374,6 +443,7 @@ onBeforeUnmount(() => {
         </button>
       </nav>
       <div class="side__foot">
+        <p v-if="yo" class="side__me">Sesión de <strong>{{ yo.nombre }}</strong></p>
         <a class="side__small" href="/" target="_blank" rel="noopener">Ver la tienda ↗</a>
         <button type="button" class="side__small side__out" @click="salir">Salir</button>
       </div>
@@ -562,6 +632,76 @@ onBeforeUnmount(() => {
             <button class="btn btn--solid" type="submit" :disabled="cargando">Guardar precios</button>
           </div>
         </form>
+
+        <!-- Usuarios -->
+        <section v-if="seccion === 'usuarios'" class="stack" aria-labelledby="usuarios-title">
+          <header>
+            <h1 id="usuarios-title" class="display h1">Usuarios</h1>
+            <p class="sub">Quiénes pueden entrar al panel. Todos pueden ver los pedidos y cambiar todo.</p>
+          </header>
+          <p v-if="errorUsuarios" class="error" role="alert">{{ errorUsuarios }}</p>
+
+          <form class="card" @submit.prevent="cambiarClave">
+            <h2 class="box__t">Cambiar mi contraseña</h2>
+            <input type="email" :value="yo?.email" autocomplete="username" hidden readonly />
+            <div class="prices">
+              <label class="field">
+                <span>Contraseña actual</span>
+                <input v-model="cambio.actual" type="password" autocomplete="current-password" required />
+              </label>
+              <label class="field">
+                <span>Contraseña nueva (mínimo {{ MIN_CLAVE }})</span>
+                <input v-model="cambio.nueva" type="password" autocomplete="new-password" :minlength="MIN_CLAVE" maxlength="100" required />
+              </label>
+              <label class="field">
+                <span>Repite la nueva</span>
+                <input v-model="cambio.repetir" type="password" autocomplete="new-password" :minlength="MIN_CLAVE" maxlength="100" required />
+              </label>
+            </div>
+            <div class="card__foot">
+              <p class="sub">Entras con <strong>{{ yo?.email }}</strong>.</p>
+              <button class="primary primary--lg" type="submit" :disabled="cargando">Cambiar contraseña</button>
+            </div>
+          </form>
+
+          <section class="card" aria-labelledby="lista-usuarios">
+            <h2 id="lista-usuarios" class="box__t">Con acceso al panel <span class="chip__n">{{ usuarios.length }}</span></h2>
+            <ul class="places" role="list">
+              <li v-for="u in usuarios" :key="u.email" class="place">
+                <span class="user">
+                  <strong>{{ u.nombre }}</strong><span v-if="u.email === yo?.email" class="badge t-ok">Tú</span>
+                  <span class="user__mail">{{ u.email }}</span>
+                </span>
+                <template v-if="u.email !== yo?.email">
+                  <button type="button" class="ghost ghost--sm" :disabled="cargando" @click="restablecer(u)">Nueva contraseña<span class="sr"> para {{ u.nombre }}</span></button>
+                  <button type="button" class="ghost ghost--sm ghost--danger" :disabled="cargando" @click="eliminarUsuario(u)">Quitar acceso<span class="sr"> a {{ u.nombre }}</span></button>
+                </template>
+              </li>
+            </ul>
+          </section>
+
+          <form class="card" @submit.prevent="agregarUsuario">
+            <h2 class="box__t">Agregar un usuario</h2>
+            <div class="prices">
+              <label class="field">
+                <span>Nombre</span>
+                <input v-model="nuevoUsuario.nombre" type="text" maxlength="60" placeholder="Ej.: Douglas" autocomplete="off" required />
+              </label>
+              <label class="field">
+                <span>Correo</span>
+                <input v-model="nuevoUsuario.email" type="email" maxlength="120" placeholder="nombre@correo.com" autocomplete="off" required />
+              </label>
+              <label class="field">
+                <span>Contraseña (mínimo {{ MIN_CLAVE }})</span>
+                <input v-model="nuevoUsuario.clave" type="password" autocomplete="new-password" :minlength="MIN_CLAVE" maxlength="100" required />
+              </label>
+            </div>
+            <div class="card__foot">
+              <p class="sub">Pásale el correo y la contraseña; luego puede cambiarla desde aquí.</p>
+              <button class="primary primary--lg" type="submit" :disabled="cargando">Agregar usuario</button>
+            </div>
+          </form>
+        </section>
       </template>
     </main>
 
@@ -689,12 +829,21 @@ onBeforeUnmount(() => {
       <form method="dialog" class="confirm">
         <h1 id="conf-title" class="display modal__title">{{ dialogo.titulo }}</h1>
         <p id="conf-text" class="sub">{{ dialogo.texto }}</p>
-        <label v-if="dialogo.conGuia" class="field">
-          <span>Guía Servientrega (opcional)</span>
-          <input v-model="dialogo.guia" type="text" maxlength="40" placeholder="N.º de guía" autocomplete="off" autofocus />
+        <label v-if="dialogo.campo" class="field">
+          <span>{{ dialogo.campo.label }}</span>
+          <input
+            v-model="dialogo.valor"
+            :type="dialogo.campo.tipo ?? 'text'"
+            maxlength="100"
+            :minlength="dialogo.campo.min"
+            :required="!!dialogo.campo.min"
+            :placeholder="dialogo.campo.placeholder"
+            :autocomplete="dialogo.campo.tipo === 'password' ? 'new-password' : 'off'"
+            autofocus
+          />
         </label>
         <div class="confirm__btns">
-          <button type="button" class="ghost" :autofocus="!dialogo.conGuia" @click="confirmEl?.close('')">Cancelar</button>
+          <button type="button" class="ghost" :autofocus="!dialogo.campo" @click="confirmEl?.close('')">Cancelar</button>
           <button class="primary" value="ok">{{ dialogo.boton }}</button>
         </div>
       </form>
@@ -881,7 +1030,8 @@ onBeforeUnmount(() => {
     margin: 0 0 0 auto;
   }
 
-  .side__foot a {
+  .side__foot a,
+  .side__me {
     display: none;
   }
 
@@ -1419,6 +1569,29 @@ button:disabled {
   border-radius: 12px;
   background: rgba(201, 162, 74, 0.1);
   font-size: 0.92rem;
+}
+
+/* Usuarios */
+.user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  flex: 1 1 220px;
+}
+
+.user__mail {
+  flex-basis: 100%;
+  font-size: 0.85rem;
+  color: var(--cream-dim);
+  overflow-wrap: anywhere;
+}
+
+.side__me {
+  margin: 0 0 4px;
+  padding: 0 14px;
+  font-size: 0.8rem;
+  color: var(--cream-dim);
 }
 
 /* Precios */

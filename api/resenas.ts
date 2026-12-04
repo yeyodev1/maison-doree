@@ -15,12 +15,12 @@ const ext = (f: File) => (f.name.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? f.type.spl
 
 export async function GET(request: Request) {
   const todas = await leerResenas()
-  const admin = esAdmin(request)
+  const admin = await esAdmin(request)
   return json((admin ? todas : todas.filter((r) => r.visible)).map(publica))
 }
 
 export async function POST(request: Request) {
-  if (!esAdmin(request)) return json({ error: 'Inicia sesión.' }, 401)
+  if (!(await esAdmin(request))) return json({ error: 'Inicia sesión.' }, 401)
   const form = await request.formData().catch(() => null)
   if (!form) return json({ error: 'No pudimos leer el formulario (¿archivo de más de 4 MB?).' }, 400)
 
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  if (!esAdmin(request)) return json({ error: 'Inicia sesión.' }, 401)
+  if (!(await esAdmin(request))) return json({ error: 'Inicia sesión.' }, 401)
   const { orden } = (await request.json().catch(() => ({}))) as { orden?: unknown }
   const lista = await leerResenas()
   if (!Array.isArray(orden)) return json({ error: 'Orden inválido.' }, 400)
@@ -81,7 +81,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!esAdmin(request)) return json({ error: 'Inicia sesión.' }, 401)
+  if (!(await esAdmin(request))) return json({ error: 'Inicia sesión.' }, 401)
   const id = new URL(request.url).searchParams.get('id')
   const lista = await leerResenas()
   const r = lista.find((x) => x.id === id)
