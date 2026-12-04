@@ -1,9 +1,19 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
 import { DESCUENTO_PUNTOS, PUNTOS } from '../data'
 import ShippingBar from './ShippingBar.vue'
 
-// Puntos de venta (Douglas, 28 nov 2026), agrupados por ciudad
-const ciudades = [...new Set(PUNTOS.map((p) => p.ciudad))].map((ciudad) => ({ ciudad, puntos: PUNTOS.filter((p) => p.ciudad === ciudad) }))
+// Puntos de venta, agrupados por ciudad. Douglas los agrega y borra desde /admin (api/puntos.ts)
+type Punto = { nombre: string; ciudad: string; mapa?: string }
+const puntos = ref<readonly Punto[]>([])
+onMounted(async () => {
+  puntos.value = await fetch('/api/puntos')
+    .then((r) => (r.ok ? r.json() : PUNTOS))
+    .catch(() => PUNTOS)
+})
+const ciudades = computed(() =>
+  [...new Set(puntos.value.map((p) => p.ciudad))].map((ciudad) => ({ ciudad, puntos: puntos.value.filter((p) => p.ciudad === ciudad) })),
+)
 const tira = [DESCUENTO_PUNTOS]
 </script>
 
@@ -20,11 +30,12 @@ const tira = [DESCUENTO_PUNTOS]
       <li v-for="(c, i) in ciudades" :key="c.ciudad" v-reveal class="city" :style="{ '--reveal-delay': `${i * 80}ms` }">
         <h3 class="city__name">{{ c.ciudad }}</h3>
         <ul class="city__places">
-          <li v-for="p in c.puntos" :key="p.nombre">
-            <a class="place" :href="p.mapa" target="_blank" rel="noopener">
+          <li v-for="(p, j) in c.puntos" :key="`${p.nombre}-${j}`">
+            <a v-if="p.mapa" class="place" :href="p.mapa" target="_blank" rel="noopener">
               <span class="place__name">{{ p.nombre }}</span>
               <span class="place__map">Mapa<span class="sr-only"> de {{ p.nombre }} (se abre en Google Maps)</span> <span aria-hidden="true">↗</span></span>
             </a>
+            <span v-else class="place"><span class="place__name">{{ p.nombre }}</span></span>
           </li>
         </ul>
       </li>

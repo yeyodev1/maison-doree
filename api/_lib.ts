@@ -41,6 +41,15 @@ export interface Resena {
 export const leerResenas = async () => (await leer<Resena[]>('config/resenas.json')) ?? []
 export const guardarResenas = (r: Resena[]) => guardar('config/resenas.json', r)
 
+// Puntos de venta: una lista en config/puntos.json (null = aún no se editó desde /admin)
+export interface Punto {
+  nombre: string
+  ciudad: string
+  mapa?: string // link de Google Maps
+}
+export const leerPuntos = () => leer<Punto[]>('config/puntos.json')
+export const guardarPuntos = (p: Punto[]) => guardar('config/puntos.json', p)
+
 // Pedidos: un archivo por transacción, así dos compras a la vez no se pisan
 export interface Pedido {
   id: string

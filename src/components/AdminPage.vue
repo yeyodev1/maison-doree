@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import AdminResenas from './AdminResenas.vue'
-import { FLAVORS } from '../data'
+import { CAJA_EVENTO, FLAVORS } from '../data'
 
 // /admin: panel de la tienda (pedidos, reseñas y precios). Credenciales en las variables ADMIN_EMAIL / ADMIN_PASSWORD de Vercel.
 type Entrega = 'Por preparar' | 'Carta lista' | 'Enviado' | 'Entregado'
@@ -21,11 +21,8 @@ interface Pedido {
   tarjeta?: string
 }
 
-const SIZES = [
-  { id: '750', ml: '750 ml · Botella' },
-  { id: '375', ml: '375 ml · Media' },
-  { id: '160', ml: '160 ml · Mini' },
-] as const
+// Al público solo se vende suelta la de 750 ml; 375 y 160 quedan guardadas pero ya no se muestran
+const SIZES = [{ id: '750', ml: 'Botella de 750 ml' }] as const
 const PAGO = {
   Approved: { label: 'Pagado', tono: 'ok' },
   Pendiente: { label: 'Sin pagar', tono: 'warn' },
@@ -45,6 +42,7 @@ const siguiente = (p: Pedido) => ETAPAS[idx(p.entrega) + 1]
 const SECCIONES = [
   { id: 'pedidos', label: 'Pedidos' },
   { id: 'resenas', label: 'Reseñas' },
+  { id: 'puntos', label: 'Puntos de venta' },
   { id: 'precios', label: 'Precios' },
 ] as const
 const seccion = ref<(typeof SECCIONES)[number]['id']>('pedidos')
@@ -129,6 +127,7 @@ async function cargar() {
   pedidos.value = ((await res.json()) as Pedido[]).map((p) => ({ ...p, entrega: p.entrega ?? 'Por preparar' }))
   if (!conteo.value.atender) filtro.value = conteo.value.preparados ? 'preparados' : 'pagados'
   Object.assign(precios, await fetch('/api/precios').then((r) => r.json()))
+  puntos.value = await fetch('/api/puntos').then((r) => r.json())
 }
 
 async function entrar() {
@@ -161,6 +160,57 @@ async function guardarPrecios() {
   if (res.status === 401) sesion.value = false
   aviso.value = res.ok ? 'Precios guardados. Ya se ven en la tienda.' : data.error || 'No se pudo guardar.'
   anunciar(aviso.value)
+}
+
+// Puntos de venta: Douglas los agrega y elimina; la página pública los lee de /api/puntos
+interface Punto {
+  nombre: string
+  ciudad: string
+  mapa?: string
+}
+const puntos = ref<Punto[]>([])
+const nuevo = reactive({ nombre: '', ciudad: '', mapa: '' })
+const errorPunto = ref('')
+const porCiudad = computed(() =>
+  [...new Set(puntos.value.map((p) => p.ciudad))].map((ciudad) => ({
+    ciudad,
+    puntos: puntos.value.map((p, i) => ({ ...p, i })).filter((p) => p.ciudad === ciudad),
+  })),
+)
+async function guardarPuntos(lista: Punto[], hecho: string) {
+  errorPunto.value = ''
+  cargando.value = true
+  const res = await fetch('/api/puntos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ puntos: lista }) })
+  cargando.value = false
+  const data = await res.json().catch(() => ({}))
+  if (res.status === 401) sesion.value = false
+  if (!res.ok) {
+    errorPunto.value = data.error || 'No se pudo guardar.'
+    anunciar(errorPunto.value)
+    return false
+  }
+  puntos.value = data
+  anunciar(hecho)
+  return true
+}
+async function agregarPunto() {
+  const nombre = nuevo.nombre.trim()
+  // Reusa la ciudad ya escrita ("cuenca" → "Cuenca") para que quede en el mismo grupo
+  const ciudad = puntos.value.find((p) => p.ciudad.toLowerCase() === nuevo.ciudad.trim().toLowerCase())?.ciudad ?? nuevo.ciudad.trim()
+  const mapa = nuevo.mapa.trim()
+  if (!nombre || !ciudad) return
+  const nueva = !puntos.value.some((p) => p.ciudad === ciudad)
+  if (!(await confirmar({ titulo: `¿Agregar «${nombre}»?`, texto: `Se agrega en ${ciudad}${nueva ? ' (ciudad nueva)' : ''}${mapa ? ' con su mapa' : ', sin link de mapa'}. Se ve en la página al instante.`, boton: 'Sí, agregar' }))) return
+  // Va después del último punto de su ciudad, para que la lista quede agrupada
+  const ultimo = puntos.value.map((p) => p.ciudad).lastIndexOf(ciudad)
+  const lista = [...puntos.value]
+  lista.splice(ultimo === -1 ? lista.length : ultimo + 1, 0, { nombre, ciudad, ...(mapa && { mapa }) })
+  if (await guardarPuntos(lista, `${nombre} agregado en ${ciudad}`)) Object.assign(nuevo, { nombre: '', mapa: '' })
+}
+async function eliminarPunto(i: number) {
+  const p = puntos.value[i]
+  if (!(await confirmar({ titulo: `¿Eliminar «${p.nombre}»?`, texto: `${p.nombre} (${p.ciudad}) deja de verse en la página al instante.`, boton: 'Sí, eliminar' }))) return
+  await guardarPuntos(puntos.value.filter((_, j) => j !== i), `${p.nombre} eliminado`)
 }
 
 // Avance de cada pedido: quien arma la caja y escribe la carta lo va marcando
@@ -315,6 +365,7 @@ onBeforeUnmount(() => {
         >
           <svg v-if="s.id === 'pedidos'" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zm0 0v10l9 4 9-4V7M12 11v10" /></svg>
           <svg v-else-if="s.id === 'resenas'" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></svg>
+          <svg v-else-if="s.id === 'puntos'" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
           <svg v-else aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z" /><circle cx="7.5" cy="8.5" r="1.5" /></svg>
           <span>{{ s.label }}</span>
           <span v-if="s.id === 'pedidos' && conteo.atender" class="side__count">
@@ -438,11 +489,63 @@ onBeforeUnmount(() => {
         <!-- Reseñas -->
         <AdminResenas v-if="seccion === 'resenas'" @salir="sesion = false" />
 
+        <!-- Puntos de venta -->
+        <section v-if="seccion === 'puntos'" class="stack" aria-labelledby="puntos-title">
+          <header>
+            <h1 id="puntos-title" class="display h1">Puntos de venta</h1>
+            <p class="sub">Salen en «Dónde encontrarnos», agrupados por ciudad: {{ puntos.length }} punto{{ puntos.length === 1 ? '' : 's' }} en {{ porCiudad.length }} ciudad{{ porCiudad.length === 1 ? '' : 'es' }}.</p>
+          </header>
+
+          <form class="card" @submit.prevent="agregarPunto">
+            <h2 class="box__t">Agregar un punto de venta</h2>
+            <div class="prices">
+              <label class="field">
+                <span>Nombre del local</span>
+                <input v-model="nuevo.nombre" type="text" maxlength="60" placeholder="Ej.: Hornito Rosa" required />
+              </label>
+              <label class="field">
+                <span>Ciudad</span>
+                <input v-model="nuevo.ciudad" type="text" maxlength="40" list="ciudades-dl" placeholder="Ej.: Cuenca" autocomplete="off" required />
+                <datalist id="ciudades-dl">
+                  <option v-for="c in porCiudad" :key="c.ciudad" :value="c.ciudad" />
+                </datalist>
+              </label>
+              <label class="field field--wide">
+                <span>Link de Google Maps</span>
+                <input v-model="nuevo.mapa" type="url" maxlength="300" placeholder="https://maps.app.goo.gl/…" inputmode="url" />
+                <small class="hint">En Google Maps busca el local → Compartir → Copiar vínculo, y pégalo aquí.</small>
+              </label>
+            </div>
+            <p v-if="errorPunto" class="error" role="alert">{{ errorPunto }}</p>
+            <div class="card__foot">
+              <p class="sub">Si la ciudad ya existe, el punto se suma a ese grupo.</p>
+              <button class="primary primary--lg" type="submit" :disabled="cargando">Agregar punto</button>
+            </div>
+          </form>
+
+          <p v-if="!puntos.length" class="empty">No hay puntos de venta. La sección queda vacía en la página.</p>
+          <ul v-else class="cities" role="list">
+            <li v-for="c in porCiudad" :key="c.ciudad" class="box">
+              <h2 class="box__t">{{ c.ciudad }} <span class="chip__n">{{ c.puntos.length }}</span></h2>
+              <ul class="places" role="list">
+                <li v-for="p in c.puntos" :key="p.i" class="place">
+                  <span class="place__name">{{ p.nombre }}</span>
+                  <a v-if="p.mapa" class="ghost ghost--sm" :href="p.mapa" target="_blank" rel="noopener">Ver mapa ↗<span class="sr"> de {{ p.nombre }}</span></a>
+                  <span v-else class="place__nomap">Sin mapa</span>
+                  <button type="button" class="ghost ghost--sm ghost--danger" :disabled="cargando" @click="eliminarPunto(p.i)">
+                    Eliminar<span class="sr"> {{ p.nombre }}</span>
+                  </button>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        </section>
+
         <!-- Precios -->
         <form v-if="seccion === 'precios'" class="card" @submit.prevent="guardarPrecios">
           <header>
             <h1 class="display h1">Precios</h1>
-            <p class="sub">Precio de venta al público (PVP) con IVA incluido. Es el mismo para todos los sabores. Las cajas para eventos tienen precio fijo.</p>
+            <p class="sub">Precio de venta al público (PVP) con IVA incluido. Es el mismo para todos los sabores.</p>
           </header>
           <div class="prices">
             <label v-for="s in SIZES" :key="s.id" class="field">
@@ -450,6 +553,10 @@ onBeforeUnmount(() => {
               <input v-model.number="precios[s.id]" type="number" inputmode="decimal" min="1" max="1000" step="0.01" required />
             </label>
           </div>
+          <p class="infobox">
+            <strong>Cajas para eventos: {{ money(CAJA_EVENTO.precio) }} con envío incluido</strong> ({{ CAJA_EVENTO.botellas['750'] }} × 750 ml,
+            {{ CAJA_EVENTO.botellas['375'] }} × 375 ml o {{ CAJA_EVENTO.botellas['160'] }} × 160 ml, ahorras {{ money(CAJA_EVENTO.ahorro) }}). Es un precio fijo: si quieres cambiarlo, escríbenos.
+          </p>
           <div class="card__foot">
             <p class="sub" aria-live="polite">{{ aviso }}</p>
             <button class="btn btn--solid" type="submit" :disabled="cargando">Guardar precios</button>
@@ -794,9 +901,12 @@ onBeforeUnmount(() => {
     font-size: 0.86rem;
   }
 
+  .side__link {
+    flex: 1 0 auto;
+  }
+
   .side__link svg {
-    width: 17px;
-    height: 17px;
+    display: none;
   }
 
   .side__count {
@@ -1238,6 +1348,77 @@ button:disabled {
   .chip {
     flex: none;
   }
+}
+
+/* Puntos de venta */
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+.hint {
+  font-size: 0.78rem;
+  color: var(--cream-dim);
+}
+
+.cities {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cities .box__t {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.places {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(244, 233, 216, 0.08);
+}
+
+.place:last-child {
+  border-bottom: 0;
+}
+
+.place__name {
+  flex: 1 1 100%;
+  font-weight: 600;
+}
+
+.place__nomap {
+  font-size: 0.8rem;
+  color: var(--cream-dim);
+}
+
+.ghost--danger:hover:not(:disabled) {
+  border-color: var(--alert);
+  background: var(--alert-bg);
+  color: var(--alert);
+}
+
+.infobox {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  background: rgba(201, 162, 74, 0.1);
+  font-size: 0.92rem;
 }
 
 /* Precios */
