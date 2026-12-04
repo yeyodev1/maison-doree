@@ -1,0 +1,14 @@
+name: Deploy a maisondoree.ec
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: team_apWxsZSCKwpGjnZNOehjs3Qz
+      VERCEL_PROJECT_ID: prj_HFQcCmu1U6X3xXCAAQ9Ct4VJAlvV
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx vercel@latest deploy --prod --yes --token="${{ secrets.VERCEL_TOKEN }}"
