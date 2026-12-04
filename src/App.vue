@@ -37,7 +37,7 @@ function receta(id: string) {
 </script>
 
 <template>
-  <AgeGate />
+  <AgeGate v-if="path !== '/admin'" />
 
   <PagosPage v-if="pagos" :respuesta="path === '/pay-response'" />
 
@@ -66,7 +66,7 @@ function receta(id: string) {
   <SiteFooter :variant="footer" />
   </template>
 
-  <a class="wa" :class="{ 'wa--up': pagos }" :href="WHATSAPP" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
+  <a v-if="path !== '/admin'" class="wa" :class="{ 'wa--up': pagos }" :href="WHATSAPP" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
     <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
       <path
         fill="currentColor"
