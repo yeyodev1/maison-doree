@@ -78,8 +78,8 @@ export const NEW_FLAVORS = [
   },
 ] as const
 
-// Envío y regalo (Douglas, 24 y 26 nov 2026): envío gratis por Servientrega; todas las botellas van envueltas
-// en el mismo papel vino con el cóndor; si es regalo, la carta escrita a mano es gratis.
+// Envío y regalo (Douglas, 24 nov y 5 dic 2026): envío gratis por Servientrega; las botellas van en su caja de cartón
+// con el cóndor, SIN papel regalo (Servientrega la abre para revisar); si es regalo, la carta escrita a mano es gratis.
 export const ENVIO = 'Envío gratis a todo el Ecuador'
 export const ENTREGA = 'Entrega en 24 a 72 horas por Servientrega'
 

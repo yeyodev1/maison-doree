@@ -290,7 +290,7 @@ async function mover(p: Pedido, destino: Entrega) {
   const opciones: Confirmar = atras
     ? { titulo: `¿Regresar a «${e.label}»?`, texto: `El pedido de ${quien} vuelve a «${e.label}». Úsalo solo si lo marcaste por error.`, boton: `Regresar a ${e.label}` }
     : destino === 'Carta lista'
-      ? { titulo: '¿Pedido preparado?', texto: `Confirma que el pedido de ${quien} está empacado en el papel kraft${p.regalo ? ' y con la carta escrita a mano' : ''}. Pasa a «Por despachar».`, boton: 'Sí, está preparado' }
+      ? { titulo: '¿Pedido preparado?', texto: `Confirma que el pedido de ${quien} está empacado en su caja${p.regalo ? ' y con la carta escrita a mano' : ''}. Pasa a «Por despachar».`, boton: 'Sí, está preparado' }
       : destino === 'Enviado'
         ? { titulo: '¿Lo despachaste?', texto: `Escribe el número de guía de Servientrega del pedido de ${quien}. Así puedes avisarle por WhatsApp.`, boton: 'Sí, despachado', campo: { label: 'Guía Servientrega (opcional)', valor: p.guia ?? '', placeholder: 'N.º de guía' } }
         : destino === 'Entregado'

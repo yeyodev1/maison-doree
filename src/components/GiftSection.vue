@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ENTREGA, ENVIO } from '../data'
 
-// Regalos (Douglas, 26 nov 2026): un solo envoltorio para todas las ventas (papel kraft mate vino con el cóndor);
+// Regalos (Douglas, 5 dic 2026): sin papel regalo (Servientrega abre el paquete para revisarlo); la botella va en su caja;
 // lo único que cambia en un regalo es la carta, que el equipo escribe a mano y no cuesta nada.
 const pasos = [
   { t: 'Elige', d: 'Escoge los sabores que quieres regalar.' },
@@ -13,7 +13,7 @@ const pasos = [
 <template>
   <section id="regalos" class="gift" aria-labelledby="gift-title">
     <div class="gift__media">
-      <img v-reveal="'zoom'" src="/images/caja-regalo.jpg" alt="Caja de Maison Dorée envuelta en papel mate color vino con el cóndor de la marca al centro" width="1600" height="1986" loading="lazy" />
+      <img v-reveal="'zoom'" src="/images/caja.jpg" alt="Caja de cartón de Maison Dorée color vino con el cóndor de la marca al centro" width="1600" height="1986" loading="lazy" />
       <span v-reveal:300 class="gift__stamp">Sin costo</span>
     </div>
 
@@ -21,8 +21,7 @@ const pasos = [
       <p v-reveal class="eyebrow">L'art d'offrir</p>
       <h2 id="gift-title" v-reveal:100 class="display gift__title">Regala<br />Maison Dorée</h2>
       <p v-reveal:200 class="gift__lead">
-        Cada botella viaja envuelta en nuestro papel mate color vino con el cóndor de la casa. Si es un regalo, le
-        sumamos una carta escrita a mano con tus palabras, para cualquier ocasión: cumpleaños, aniversario,
+        Si es un regalo, a tu botella le sumamos una carta escrita a mano con tus palabras, para cualquier ocasión: cumpleaños, aniversario,
         graduación, Navidad, San Valentín, un detalle empresarial o una disculpa.
       </p>
 

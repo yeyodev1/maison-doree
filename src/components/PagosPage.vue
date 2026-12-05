@@ -62,7 +62,7 @@ const total = computed(() => lineas.value.reduce((t, l) => t + l.sub, 0))
 const monto = ref<number | null>(Number(q.get('monto')) || null)
 const concepto = ref(q.get('concepto') ?? '')
 const cliente = reactive({ nombre: '', telefono: '', email: '', direccion: '', ciudad: '' })
-// Regalo: misma caja envuelta de siempre + carta escrita a mano, gratis
+// Regalo: la misma caja de siempre (sin papel regalo) + carta escrita a mano, gratis
 const esRegalo = ref(q.has('regalo'))
 const regalo = reactive({ para: '', de: '', motivo: '', mensaje: '' })
 // Facturación (Douglas, 28 nov 2026): consumidor final o factura con cédula/RUC
@@ -353,7 +353,6 @@ onBeforeUnmount(() => {
         <section v-else-if="paso === 2" class="panel" aria-labelledby="paso-2">
           <header class="panel__head">
             <h2 id="paso-2" ref="tituloPaso" tabindex="-1" class="panel__title">¿Para quién es?</h2>
-            <p class="panel__sub">Todas las botellas van envueltas en nuestro papel mate color vino con el cóndor de la casa.</p>
           </header>
 
           <fieldset class="choice">
@@ -361,11 +360,11 @@ onBeforeUnmount(() => {
             <label class="opt">
               <input v-model="esRegalo" type="radio" name="regalo" :value="false" />
               <span class="opt__t">Es para mí</span>
-              <span class="opt__d">Llega envuelta, lista para abrir y servir.</span>
+              <span class="opt__d">Llega en su caja, lista para abrir y servir.</span>
             </label>
             <label class="opt">
               <input v-model="esRegalo" type="radio" name="regalo" :value="true" />
-              <img class="opt__img" src="/images/caja-regalo.jpg" alt="" width="1600" height="1986" />
+              <img class="opt__img" src="/images/caja.jpg" alt="" width="1600" height="1986" />
               <span class="opt__t">Es un regalo <em>Gratis</em></span>
               <span class="opt__d">Escribimos tu carta a mano y va con la botella.</span>
             </label>
@@ -517,7 +516,6 @@ onBeforeUnmount(() => {
           </TransitionGroup>
           <dl class="sum__rows">
             <div><dt>Envío</dt><dd class="gold">Gratis</dd></div>
-            <div><dt>Envoltorio Maison Dorée</dt><dd class="gold">Incluido</dd></div>
             <Transition name="fade">
               <div v-if="paso >= 3"><dt>Factura</dt><dd>{{ conFactura ? 'Con tus datos' : 'Consumidor final' }}</dd></div>
             </Transition>
